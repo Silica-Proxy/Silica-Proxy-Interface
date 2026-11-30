@@ -62,7 +62,24 @@ public class PackageDetailService {
      * One element of the decision : a pipeline step and what the data says for this version.
      * {@code tone} : allow, block, retry, malware, info, muted.
      */
-    public record Step(String name, String tone, String summary, @Nullable String link) {
+    public record Step(String name, String tone, String summary, @Nullable String link, @Nullable String note, boolean decisive,
+                      boolean afterDecisive) {
+        public Step(String name, String tone, String summary, @Nullable String link, @Nullable String note) {
+            this(name, tone, summary, link, note, false, false);
+        }
+
+        public Step(String name, String tone, String summary, @Nullable String link) {
+            this(name, tone, summary, link, null, false, false);
+        }
+
+        Step asDecisive() {
+            return new Step(name, tone, summary, link, note, true, false);
+        }
+
+        /** Shown for information : the pipeline stopped before this step on the last decision. */
+        Step asAfterDecisive() {
+            return new Step(name, tone, summary, link, note, false, true);
+        }
     }
 
     /**
@@ -133,22 +150,61 @@ public class PackageDetailService {
         List<BlockedVerdict> verdicts = admin.blockedVerdictsFor(ecosystem, packageName);
         AuditFilter filter = new AuditFilter(from, now, null, null, ecosystem, "=" + packageName, null, null);
         List<AuditRow> recent = admin.decisions(filter, null, 20).rowsOrEmpty();
+        Integer minAgeDays = quarantineMinAgeDays(ecosystem);
 
         PackageDetail partial = new PackageDetail(ecosystem, packageName, version, seen, selectedSeen, List.of(), search,
                 evaluation, published, deprecations, validations, verdicts, recent, errors, historyDays);
-        List<Step> steps = version == null ? List.of() : steps(partial, version, now);
+        List<Step> steps = version == null ? List.of() : steps(partial, version, now, minAgeDays);
         return new PackageDetail(ecosystem, packageName, version, seen, selectedSeen, steps, search, evaluation, published,
                 deprecations, validations, verdicts, recent, errors, historyDays);
     }
 
-    private static List<Step> steps(PackageDetail d, String version, Instant now) {
+    private static List<Step> steps(PackageDetail d, String version, Instant now, @Nullable Integer minAgeDays) {
         List<Step> steps = new ArrayList<>();
         steps.add(policyStep(d.evaluation()));
         steps.add(vulnerabilityStep(d.search(), version));
-        steps.add(deprecationStep(d.deprecations(), d.ecosystem(), version));
-        steps.add(quarantineStep(d.publishedAt(version), now));
+        steps.add(deprecationStep(d.deprecations(), d.ecosystem(), version, d.selectedSeen()));
+        steps.add(quarantineStep(d.publishedAt(version), now, minAgeDays));
         steps.add(externalValidationStep(d.validations(), d.blockedVerdicts(), version));
+        VersionSeen last = d.selectedSeen();
+        if (last != null && isLiveSource(last.lastSource())) {
+            // Last step of the proxy pipeline : not stored locally, only visible through the decision itself.
+            boolean block = "BLOCK".equals(last.lastVerdict());
+            steps.add(new Step(I18n.t("step.live"), block ? "block" : "allow",
+                    last.lastReason() != null ? last.lastReason() : I18n.t("step.live.source." + last.lastSource()),
+                    null, I18n.t("step.live.note")));
+        }
+        int decisive = decisiveIndex(d.selectedSeen() == null ? null : d.selectedSeen().lastSource());
+        if (decisive >= 0) {
+            steps.set(decisive, steps.get(decisive).asDecisive());
+            for (int i = decisive + 1; i < steps.size(); i++) {
+                steps.set(i, steps.get(i).asAfterDecisive());
+            }
+        }
         return steps;
+    }
+
+    private static boolean isLiveSource(@Nullable String source) {
+        return "OSV_LIVE".equals(source) || "DEPS_DEV".equals(source);
+    }
+
+    /** Index in the steps list of the pipeline step that produced the last decision, or -1. */
+    private static int decisiveIndex(@Nullable String source) {
+        if (source == null) {
+            return -1;
+        }
+        if (source.equals("COMPANY_POLICY")) {
+            return 0;
+        }
+        if (source.startsWith("PUBLIC_VULN")) {
+            return 1;
+        }
+        return switch (source) {
+            case "OSV_LIVE", "DEPS_DEV" -> 5;
+            case "REGISTRY_DEPRECATION" -> 2;
+            case "REGISTRY_QUARANTINE" -> 3;
+            default -> source.startsWith("EXTERNAL_VALIDATION") ? 4 : -1;
+        };
     }
 
     private static Step policyStep(@Nullable PolicyEvaluationResponse evaluation) {
@@ -187,23 +243,55 @@ public class PackageDetailService {
                 "/vulnerabilities/" + hits.getFirst().id());
     }
 
-    private static Step deprecationStep(List<Deprecation> deprecations, String ecosystem, String version) {
+    private static Step deprecationStep(List<Deprecation> deprecations, String ecosystem, String version, @Nullable VersionSeen lastDecision) {
         if (!"npm".equals(ecosystem)) {
             return new Step(I18n.t("step.deprecation"), "muted", I18n.t("step.deprecation.npmOnly"), null);
         }
         return deprecations.stream().filter(d -> d.version().equals(version)).findFirst()
                 .map(d -> new Step(I18n.t("step.deprecation"), "block",
                         d.reason() == null ? I18n.t("step.deprecation.yes") : I18n.t("step.deprecation.yesReason", d.reason()), null))
-                .orElse(new Step(I18n.t("step.deprecation"), "allow", I18n.t("step.deprecation.no"), null));
+                .orElseGet(() -> lastDecision != null && "REGISTRY_DEPRECATION".equals(lastDecision.lastSource())
+                        // The proxy blocked on a deprecation the stored index does not (or no longer) list.
+                        ? new Step(I18n.t("step.deprecation"), "block",
+                                I18n.t("step.deprecation.decisionOnly", lastDecision.lastReason() == null ? "?" : lastDecision.lastReason()), null,
+                                I18n.t("step.deprecation.decisionOnly.note"))
+                        : new Step(I18n.t("step.deprecation"), "allow", I18n.t("step.deprecation.no"), null));
     }
 
-    private static Step quarantineStep(@Nullable Instant publishedAt, Instant now) {
+    /**
+     * Minimum age (days) enforced by the quarantine for this ecosystem ; {@code 0} when the quarantine does not apply,
+     * {@code null} when the configuration is unknown.
+     */
+    private @Nullable Integer quarantineMinAgeDays(String ecosystem) {
+        try {
+            java.util.Map<String, String> v = admin.config().propertiesOrEmpty();
+            if (v.isEmpty()) {
+                return null;
+            }
+            if (!"true".equals(v.get("quarantine.enabled")) || "false".equals(v.get("quarantine.ecosystems." + ecosystem + ".enabled"))) {
+                return 0;
+            }
+            String days = v.getOrDefault("quarantine.ecosystems." + ecosystem + ".min-age-days", v.get("quarantine.default-min-age-days"));
+            return days == null ? null : Integer.valueOf(days.strip());
+        } catch (ProxyApiException | NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static Step quarantineStep(@Nullable Instant publishedAt, Instant now, @Nullable Integer minAgeDays) {
+        if (minAgeDays != null && minAgeDays == 0) {
+            return new Step(I18n.t("step.quarantine"), "muted", I18n.t("step.quarantine.disabled"), "/configuration");
+        }
         if (publishedAt == null) {
             return new Step(I18n.t("step.quarantine"), "muted", I18n.t("step.quarantine.unknown"), "/configuration");
         }
         long days = Duration.between(publishedAt, now).toDays();
-        return new Step(I18n.t("step.quarantine"), days < 1 ? "retry" : "info",
-                I18n.t("step.quarantine.age", days), "/configuration");
+        if (minAgeDays == null) {
+            return new Step(I18n.t("step.quarantine"), "info", I18n.t("step.quarantine.age", days), "/configuration");
+        }
+        return days < minAgeDays
+                ? new Step(I18n.t("step.quarantine"), "block", I18n.t("step.quarantine.tooYoung", days, minAgeDays), "/configuration")
+                : new Step(I18n.t("step.quarantine"), "allow", I18n.t("step.quarantine.old", days, minAgeDays), "/configuration");
     }
 
     private static Step externalValidationStep(List<CacheEntry> validations, List<BlockedVerdict> verdicts, String version) {

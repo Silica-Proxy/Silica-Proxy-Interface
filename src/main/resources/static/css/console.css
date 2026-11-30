@@ -197,6 +197,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .badge.malware { color: var(--malware); background: var(--malware-bg); }
 .badge.info { color: var(--info); background: var(--info-bg); }
 .badge.muted { color: var(--text-2); background: var(--muted-bg); }
+.badge.na { color: #2F7DF6; background: rgba(47,125,246,.12); }
+.badge.allow, .badge.block, .badge.malware { min-width: 24px; justify-content: center; font-size: 13px; font-weight: 800; }
 .badge.outline { background: transparent; border-color: var(--border); color: var(--text-2); }
 a.badge:hover { text-decoration: none; filter: brightness(.95); }
 .eco { font-size: 11px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .05em; }
@@ -304,3 +306,4 @@ pre.block { background: var(--surface-2); border: 1px solid var(--border); borde
   .steps li { grid-template-columns: 30px 1fr; }
   .steps li > :last-child { grid-column: 2; }
 }
+.steps li.decisive { background: var(--info-bg); border-radius: 6px; }

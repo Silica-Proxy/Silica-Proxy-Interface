@@ -46,8 +46,27 @@
     </div>
 
     <div class="card flush" style="margin-top:16px">
+        <h2 th:text="#{jobs.locks}">ShedLock locks</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th th:text="#{jobs.lock}">Lock</th><th th:text="#{jobs.state}">State</th><th th:text="#{jobs.lockedAt}">Locked at</th><th th:text="#{jobs.until}">Until</th><th th:text="#{jobs.by}">By</th></tr></thead>
+                <tbody>
+                <tr th:each="l : ${locks}">
+                    <td class="mono" th:text="${l.name}">lock</td>
+                    <td><span class="badge" th:classappend="${l.held} ? 'info' : 'outline'" th:text="${l.held} ? #{common.held} : #{common.free}">free</span></td>
+                    <td class="small nowrap" th:text="${@fmt.dateTime(l.lockedAt)}">…</td>
+                    <td class="small nowrap" th:text="${@fmt.dateTime(l.lockUntil)}">…</td>
+                    <td class="small" th:text="${l.lockedBy}">host</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card flush" style="margin-top:16px">
         <div class="card-head"><h2><th:block th:text="#{jobs.history}">Run history</th:block> <span th:if="${job != null}" th:text="'· ' + ${job}">…</span></h2>
             <a class="small" th:if="${job != null}" th:href="@{/jobs}" th:text="#{jobs.allJobs}">All jobs</a></div>
+        <p class="small muted" style="margin:0 16px 12px" th:text="#{jobs.historyLimit}">Only the latest 100 runs are shown.</p>
         <div class="table-wrap">
             <table>
                 <thead><tr><th th:text="#{jobs.start}">Start</th><th>Job</th><th>Type</th><th th:text="#{common.status}">Status</th><th th:text="#{common.duration}">Duration</th>
@@ -67,24 +86,6 @@
                     <td class="num" th:classappend="${r.failed > 0} ? 'badge block'" th:text="${@fmt.number(r.failed)}">0</td>
                 </tr>
                 <tr th:if="${runs.isEmpty()}"><td colspan="10" class="empty" th:text="#{jobs.noRuns}">No runs recorded.</td></tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="card flush" style="margin-top:16px">
-        <h2 th:text="#{jobs.locks}">ShedLock locks</h2>
-        <div class="table-wrap">
-            <table>
-                <thead><tr><th th:text="#{jobs.lock}">Lock</th><th th:text="#{jobs.state}">State</th><th th:text="#{jobs.lockedAt}">Locked at</th><th th:text="#{jobs.until}">Until</th><th th:text="#{jobs.by}">By</th></tr></thead>
-                <tbody>
-                <tr th:each="l : ${locks}">
-                    <td class="mono" th:text="${l.name}">lock</td>
-                    <td><span class="badge" th:classappend="${l.held} ? 'info' : 'outline'" th:text="${l.held} ? #{common.held} : #{common.free}">free</span></td>
-                    <td class="small nowrap" th:text="${@fmt.dateTime(l.lockedAt)}">…</td>
-                    <td class="small nowrap" th:text="${@fmt.dateTime(l.lockUntil)}">…</td>
-                    <td class="small" th:text="${l.lockedBy}">host</td>
-                </tr>
                 </tbody>
             </table>
         </div>

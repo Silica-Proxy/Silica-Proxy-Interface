@@ -50,13 +50,15 @@
             <div th:if="${p.selectedSeen == null}" class="verdict-banner muted" th:text="#{packages.notRequested}">Version not requested recently: known inputs below</div>
             <p class="small muted" th:if="${p.selectedSeen != null and p.selectedSeen.lastReason != null}" th:text="${p.selectedSeen.lastReason}">reason</p>
             <ol class="steps">
-                <li th:each="s : ${p.steps}">
-                    <b th:text="${s.name}">Step</b>
+                <li th:each="s : ${p.steps}" th:classappend="${s.decisive} ? 'decisive'">
+                    <b><span th:text="${s.name}">Step</span> <span class="badge outline" th:if="${s.decisive}" th:text="#{step.decisive}">Decisive</span></b>
                     <span>
-                        <span class="badge" th:classappend="${s.tone}"
-                              th:text="${s.tone == 'allow'} ? '✓' : (${s.tone == 'block' or s.tone == 'malware'} ? '⛔' : (${s.tone == 'retry'} ? '⏳' : '•'))">✓</span>
+                        <span class="badge" th:with="passOnly=${s.tone == 'allow' and s.afterDecisive}"
+                              th:classappend="${s.tone == 'info' or s.tone == 'muted' or passOnly} ? 'na' : ${s.tone}"
+                              th:text="${passOnly} ? '○' : (${s.tone == 'allow'} ? '✓' : (${s.tone == 'block' or s.tone == 'malware'} ? '✗' : (${s.tone == 'retry'} ? '⏳' : '●')))">✓</span>
                         <a th:if="${s.link != null}" th:href="@{${s.link}}" th:text="${s.summary}" style="color:inherit">summary</a>
                         <span th:if="${s.link == null}" th:text="${s.summary}">summary</span>
+                        <em th:if="${s.note != null}" th:text="${s.note}">note</em>
                     </span>
                 </li>
             </ol>
