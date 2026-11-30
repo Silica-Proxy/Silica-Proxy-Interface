@@ -1,0 +1,282 @@
+# SilicaProxy Console: design
+
+This document brings together:
+- **Part A**: the interface proposals (screen mock-ups);
+- **Part B**: the chosen implementation plan, with a separate Spring application that does not change the proxy.
+
+---
+
+# Part A: interface proposals
+
+## Context
+Today SilicaProxy has no interface. It is administered through REST APIs protected by two keys (READ and ACTION), through Grafana and through the GitOps policy repository. The web console is used to:
+- **see** what the proxy does;
+- **understand** its decisions;
+- **act**: force a sync, clear a cache, simulate a rule;
+- **check** the configuration.
+
+## 1. General principles
+- **Two roles** matching the existing keys: *Viewer* (see everything) and *Operator* (see and run actions). For a Viewer, action buttons are disabled, with a tooltip explaining why.
+- **Global status bar**, always visible: health (UP, DEGRADED or DOWN), age of the last vulnerability sync, age of the last GitOps sync, days left before the CA expires.
+- **Side navigation**: Dashboard · Decisions · Packages · Policies · Vulnerabilities · External validation · Caches · Syncs & jobs · Configuration · System.
+- **Global ecosystem filter** (npm, PyPI, Maven or all), kept from one screen to the next.
+- Every BLOCK verdict shows its **step** (COMPANY_POLICY, PUBLIC_VULN_MALWARE, REGISTRY_QUARANTINE…) in a clickable coloured badge that leads to the explanation.
+- **Two languages**, English and French, picked from the browser's language (English by default).
+
+```
+┌───────────────────────────────────────────────────────────────────────────┐
+│ ◆ SilicaProxy   ● UP   Vulns sync: 42 min   GitOps: 3 min   CA: 287 d  👤 │
+├──────────────┬────────────────────────────────────────────────────────────┤
+│ Dashboard    │                                                            │
+│ Decisions    │                    (screen content)                        │
+│ Packages     │                                                            │
+│ Policies     │                                                            │
+│ Vulnerabil.  │                                                            │
+│ Ext. valid.  │                                                            │
+│ Caches       │                                                            │
+│ Syncs        │                                                            │
+│ Configuration│                                                            │
+│ System       │                                                            │
+└──────────────┴────────────────────────────────────────────────────────────┘
+```
+
+## 2. Screens
+
+### 2.1 Dashboard
+Answers the question: "Is the proxy healthy, and what is it blocking?"
+- **KPI tiles**: requests over 24 h, % of BLOCK, number of 429s (pending and throttled), p95 latency added by security checks, pending external validations.
+- **Chart** of ALLOW / BLOCK / 429 over time.
+- **Blocks by step.**
+- **Top 10** blocked packages and **top 10** blocked clients.
+- **Alerts**: failed sync, suspended upstream hosts, stale vulnerability source, CA close to expiry, unreachable external validator.
+
+```
+┌─ Requests 24h ─┐┌─ Blocked ──┐┌─ 429 ──┐┌─ p95 overhead ─┐┌─ Pending ─┐
+│    128,431     ││  1,204 0.9%││   37   ││     18 ms      ││     4     │
+└────────────────┘└────────────┘└────────┘└────────────────┘└───────────┘
+┌─ Verdicts / hour ──────────────────────┐┌─ Blocks by step ──────────────┐
+│  ▁▂▃▅▇▆▅▃▂▁▂▃▅▇█▆▅▃  ALLOW BLOCK 429   ││ Quarantine    ██████████ 512  │
+│                                        ││ CVE severity  ██████     301  │
+└────────────────────────────────────────┘│ Policy        ████       188  │
+┌─ ⚠ Alerts ─────────────────────────────┐│ Malware       ██          74  │
+│ • registry.npmjs.org throttled (2 min) ││ Ext. valid.   █           41  │
+│ • OSV incremental: 3 advisories failed ││                               │
+└────────────────────────────────────────┘└───────────────────────────────┘
+```
+
+### 2.2 Decision log (audit explorer)
+This is the central screen for investigating, for example: "why does my `npm install` fail?"
+- **Paginated, filterable table**: date, ecosystem, package@version, verdict, step, reason, duration, client IP, client_id, user-agent.
+- **Filters**: period, verdict, step, ecosystem, package, IP or client.
+- **Detail panel**: full URL, reason, links to the package page, the rule or the CVE involved.
+- **Live mode** and **CSV export**.
+
+```
+Filters: [24h ▾] [BLOCK ▾] [All steps ▾] [npm ▾] [package…    ] [IP…   ]  ⏵ Live
+┌──────────┬─────┬──────────────────────┬───────┬─────────────────┬──────┬───────────┐
+│ Time     │ Eco │ Package              │Verdict│ Step            │ ms   │ Client    │
+├──────────┼─────┼──────────────────────┼───────┼─────────────────┼──────┼───────────┤
+│ 14:02:11 │ npm │ left-pad@1.4.0       │ BLOCK │ QUARANTINE      │  12  │ ci-runner │
+│ 14:02:09 │ pypi│ requests@2.33.1      │ ALLOW │ API_CACHE       │   2  │ 10.0.4.12 │
+│ 14:01:57 │ mvn │ log4j-core@2.14.1    │ BLOCK │ PUBLIC_VULN     │   4  │ jenkins   │
+└──────────┴─────┴──────────────────────┴───────┴─────────────────┴──────┴───────────┘
+```
+
+### 2.3 Packages: search and package page
+- **Search** by ecosystem, name and version.
+- **Package page**, which holds:
+  - the verdict and the decision inputs;
+  - the versions seen;
+  - the vulnerabilities;
+  - the policy rules that apply;
+  - the external validation status;
+  - the access history.
+- **Actions** (Operator): "Force external revalidation", "Propose an exception" (opens the simulator with the fields already filled in).
+
+```
+npm › lodash › 4.17.20                                 [Revalidate] [Exception…]
+┌─ Verdict: ⛔ BLOCK  (PUBLIC_VULN) ────────────────────────────────────────────┐
+│ 1 Company policy .............. no rule                          ✓            │
+│ 2 Local vulnerabilities ....... GHSA-35jh-r3h4-6jhm  HIGH 7.2 > MEDIUM limit ⛔│
+└───────────────────────────────────────────────────────────────────────────────┘
+Versions: 4.17.19 ⛔  4.17.20 ⛔  4.17.21 ✅  (published 4 years ago)
+```
+
+### 2.4 Policies (GitOps)
+- **Rule list** per ecosystem, with "expiring soon" and "expired" badges.
+- **Header**: repository, last sync, "Sync now" button.
+- **Evaluator**: enter a package and a version to see which rule applies.
+- **Simulator**: YAML editor, with the impact replayed on recent decisions.
+
+```
+┌─ Simulator ───────────────────────────┬─ Impact ─────────────────────────────┐
+│ - package: "@acme/*"                  │ Rule 1: 0 decisions changed          │
+│   version: "*"                        │ Rule 2: 312 ALLOW → BLOCK            │
+│   action: BLOCK                       │   top: event-stream (201),           │
+│   reason: dependency confusion        │        flatmap-stream (111)          │
+│                       [Simulate]      │                                      │
+└───────────────────────────────────────┴──────────────────────────────────────┘
+```
+
+### 2.5 Vulnerabilities
+- **Inventory** by source and by ecosystem.
+- **Advisory search**, with a detail page for each one.
+- **Ingestion anomalies** and failed OSV advisories.
+- **Severity mapping.**
+
+### 2.6 External validation
+- **Per-service statistics.**
+- **"Pending" queue** (PENDING).
+- **Permanent BLOCKED verdicts.**
+- **Targeted eviction.**
+
+### 2.7 Caches
+- **Size and expired entries** of each cache: API, npm tarballs, upstream HEAD, checksums, metadata.
+- **Eviction** by package@version.
+
+### 2.8 Syncs & scheduled jobs
+- **Job list**: last run, duration, status, next run, ShedLock lock.
+- **Run history.**
+- **"Run now" button**.
+
+```
+┌───────────────────────┬──────────────┬──────────┬────────┬──────────┬─────────┐
+│ Job                   │ Schedule     │ Last     │ Durat. │ Status   │         │
+├───────────────────────┼──────────────┼──────────┼────────┼──────────┼─────────┤
+│ Vulnerabilities (full)│ 02:00 / day  │ 02:00    │ 14 min │ ✅ OK     │ [▶ Run] │
+│ OSV incremental       │ hourly       │ 14:00    │ 38 s   │ ⚠ 3 err. │ [▶ Run] │
+│ GitOps                │ /5 min       │ 14:05    │ 1 s    │ ✅ OK     │ [▶ Run] │
+└───────────────────────┴──────────────┴──────────┴────────┴──────────┴─────────┘
+```
+
+### 2.9 Configuration (read only)
+- **Tree of properties** by domain.
+- **Secrets highlighted**, and masked.
+- **"Effective security policy" view** per ecosystem.
+
+```
+Quarantine                                          [default] [changed] [env]
+  enabled ......................... true
+  default-min-age-days ............ 7
+  fail-open ....................... false
+  per-ecosystem.npm.min-age-days .. 14
+```
+
+### 2.10 System
+- **Detailed health.**
+- **CA certificate** and installation instructions.
+- **Suspended upstream hosts.**
+- **Link to Grafana.**
+- **Administration action log.**
+
+## 3. Key journeys
+1. **Blocked developer**: Decisions → details → package page → step → simulate an exception.
+2. **Upstream incident**: status bar → dashboard → System (suspended hosts).
+3. **New critical CVE**: Vulnerabilities → advisory → affected packages and clients.
+4. **Slow external validator**: External validation → pending queue → service statistics.
+
+## 4. Open questions
+- Is an Admin role that can edit the configuration needed?
+- Should the console open GitOps merge requests?
+- How to split the work between Grafana (long history) and the console (operational view)?
+
+---
+
+# Part B: chosen implementation
+
+## Architecture: the console only goes through the API
+
+```
+ Browser ──HTTP(S)──▶ Console (Spring Boot, :8090) ──HTTP + Bearer──▶ SilicaProxy API (:8089)
+  (htmx, Chart.js)     Thymeleaf, Spring Security                     /api/**, /api/admin/** (READ)
+                       no database, no state                          /actuator/prometheus
+```
+
+- **Decision:** the console talks to SilicaProxy only through its API. It has no access to PostgreSQL.
+- **New API in the proxy** (branch `feat/admin-read-api`): a **read-only** admin API `/api/admin/**`, protected by the READ key. It covers:
+  - the audit (cursor-paginated list, aggregates, versions of a package, candidates for simulation replay);
+  - policies and vulnerabilities (inventory, search, advisory, malware, anomalies, failures);
+  - external validation (counters, PENDING queue, verdicts);
+  - caches, jobs, runs and locks;
+  - package metadata;
+  - the effective configuration (secrets masked).
+
+  It is documented in the proxy's `docs/api.md`.
+- **Actions:** they reuse the existing ACTION endpoints (forced syncs, external validation eviction). The console holds two separate HTTP clients, one with the AUDIT key (which also opens the READ endpoints), the other with the ACTION key.
+
+## Code layout (`com.silicaproxy.console`)
+
+- **`client/`**
+  - `ProxyApiClient`: historical API.
+  - `ProxyAdminClient`: admin API.
+  - DTOs: `ProxyDtos`, `AdminDtos`.
+  - `PrometheusScraper` and its parser.
+- **`config/`**
+  - `SecurityConfig`, `ProxyClientConfig`, `ConsoleProperties`.
+  - `I18nConfig` and `I18n`: message bundle and browser language detection.
+- **`service/`**
+  - `StatusService`: global status bar and alerts.
+  - `DashboardService`.
+  - `PackageDetailService`: decision inputs of a version.
+  - `PolicyImpactService`: replays a simulation through `/api/policies/simulate`.
+  - `PolicyYamlParser`.
+  - `ConfigViewService`.
+  - `DecisionSourceCatalog`.
+  - `AdminActionJournal`.
+  - `Formats`.
+- **`web/`**: one controller per screen, `ActionRunner` (action, journal, flash message), `GlobalModelAdvice`.
+- **Thymeleaf templates** in `templates/`, and htmx fragments in `templates/fragments/`.
+
+## Languages
+
+- **Detection:** `AcceptHeaderLocaleResolver` reads the browser's `Accept-Language`. Supported languages are English and French; anything else falls back to English.
+- **Texts:** `messages.properties` (English, default) and `messages_fr.properties` (French), with the same keys. Templates use `#{...}`, Java code uses `I18n.t(...)`.
+- **Formats:** dates, numbers and percentages follow the language (`yyyy-MM-dd` in English, `dd/MM/yyyy` in French).
+- **Shared state:** the status (and its alerts) is cached for every user, so alerts keep a message code and its arguments and are rendered in each reader's language. The action journal keeps the action as a message code; the outcome text is stored in the language of the operator who ran it.
+- **URLs:** time ranges use `1h`, `6h`, `24h`, `7d`, `30d`. The former `7j` and `30j` are still accepted, so old links keep working.
+
+## Theme (derived from the logo)
+
+- **Palette:**
+  - midnight blue `#0A2540`: sidebar, dark theme;
+  - Silica blue `#0070BA`: primary colour;
+  - cyan `#00D4FF`: accent, focus;
+  - slate `#657786`;
+  - light grey `#AAB8C2`.
+- **Motifs taken from the logo:**
+  - the logo gradient in the top bar, the login screen and the KPIs;
+  - the two triangles of the "A" for the favicon, the separator and the loading icon;
+  - the tagline in small, letter-spaced capitals.
+- **Themes:** light and dark, with a toggle saved in the browser.
+
+## Known limits
+
+- **Package page:** it shows the decision inputs. It does not replay the pipeline.
+- **Simulation replay:**
+  - only the simulated rules are considered;
+  - it covers at most 500 distinct versions.
+- **Caches:** eviction is by version only. The proxy exposes no global purge.
+- **Action journal:** it is kept in memory and written to the logs. The console has no persistent state.
+- **Messages from the proxy:** texts that come from the proxy itself (for example the message of a sync action, or a 409 detail) are shown as the proxy sends them.
+
+## Verification
+
+- **Proxy:** `AdminApiControllerTest` (Testcontainers) covers:
+  - audit filters and pagination, aggregates and versions seen;
+  - parameter validation;
+  - policies, vulnerabilities, external validation, caches and jobs;
+  - masking in the configuration.
+- **Console:** 44 tests, without Docker. A WireMock plays the proxy:
+  - every page rendered, in English and in French, with no missing message;
+  - browser language detection (French, English, fallback to English);
+  - htmx fragments;
+  - CSV export;
+  - roles (a VIEWER gets 403 on actions);
+  - key used for each call;
+  - safe redirects;
+  - simulator.
+- **End to end:** the proxy and the console were run for real:
+  - npm, PyPI and Maven downloads went through the proxy;
+  - every page answers 200;
+  - the admin API answers 401 without a key;
+  - Operator actions are logged.

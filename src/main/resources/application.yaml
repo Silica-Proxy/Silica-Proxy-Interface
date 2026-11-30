@@ -1,0 +1,48 @@
+spring:
+  application:
+    name: silica-proxy-interface
+  threads:
+    virtual:
+      enabled: true
+  thymeleaf:
+    cache: true
+
+server:
+  port: ${CONSOLE_PORT:8090}
+  servlet:
+    session:
+      timeout: 8h
+      cookie:
+        http-only: true
+        same-site: lax
+  error:
+    whitelabel:
+      enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+console:
+  proxy:
+    base-url: ${SILICAPROXY_BASE_URL:http://localhost:8089}
+    # AUDIT key of the proxy : audit log, validation history, configuration, and every READ endpoint.
+    api-key-audit: ${SILICAPROXY_API_KEY_AUDIT:}
+    api-key-action: ${SILICAPROXY_API_KEY_ACTION:}
+    prometheus-path: /actuator/prometheus
+    grafana-url: ${GRAFANA_URL:}
+  audit:
+    max-range-days: 31
+    impact-max-packages: 500
+  # Accounts : role VIEWER (read) or OPERATOR (read + actions). Passwords are bcrypt hashes ({bcrypt}$2a$...).
+  users: []
+
+logging:
+  level:
+    CONSOLE_AUDIT: INFO

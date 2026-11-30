@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::#page})}">
+<head><title>Advisory · SilicaProxy Console</title></head>
+<body>
+<div id="page" th:with="f=${first.row}">
+    <div class="page-head">
+        <div>
+            <div class="subtitle"><a th:href="@{/vulnerabilities}" th:text="#{nav.vulnerabilities}">Vulnerabilities</a> › advisory</div>
+            <h1><span th:text="${id}">GHSA</span>
+                <span class="badge malware" th:if="${f.malware()}">malware</span>
+                <span class="badge" th:if="${!f.malware()}" th:classappend="${f.score != null and f.score >= 7} ? 'block' : 'retry'"
+                      th:text="${@fmt.severity(f.score)} + (${f.score != null} ? ' · ' + ${f.score} : '')">HIGH</span></h1>
+            <p class="lead" th:text="${f.summary}">summary</p>
+        </div>
+    </div>
+    <div class="grid two">
+        <div class="card">
+            <dl class="props">
+                <dt th:text="#{common.source}">Source</dt><dd th:text="${f.source}">OSV</dd>
+                <dt th:text="#{common.published}">Published</dt><dd th:text="${@fmt.dateTime(f.publishedAt)}">…</dd>
+                <dt th:text="#{vulns.imported}">Imported</dt><dd th:text="${@fmt.dateTime(f.importedAt)}">…</dd>
+                <dt th:text="#{vulns.relatedIds}">Related identifiers</dt><dd class="mono small" th:text="${first.relatedIds}">[]</dd>
+                <dt th:text="#{vulns.inheritedScore}">Inherited score</dt><dd th:text="${f.inheritedScore} ? #{vulns.inheritedScore.yes} : #{common.no}">no</dd>
+            </dl>
+        </div>
+        <div class="card" th:if="${first.details != null}">
+            <h2 th:text="#{vulns.details}">Details</h2>
+            <pre class="block" th:text="${first.details}">…</pre>
+        </div>
+    </div>
+    <div class="card flush" style="margin-top:16px" th:each="a : ${affected}">
+        <div class="card-head">
+            <h2><span class="eco" th:text="${a.detail.row.ecosystem}">npm</span>
+                <a th:href="@{/packages/view(eco=${a.detail.row.ecosystem}, name=${a.detail.row.packageName})}" th:text="${a.detail.row.packageName}">pkg</a></h2>
+            <span class="small muted" th:text="#{vulns.seen(${#lists.size(a.seen)})}">…</span>
+        </div>
+        <div style="padding:0 18px 14px">
+            <div class="small muted" th:text="#{vulns.affected}">Affected versions</div>
+            <pre class="block" th:text="${a.detail.affectedVersions}">[]</pre>
+            <div class="small muted" style="margin-top:8px" th:if="${a.detail.affectedRanges != null and a.detail.affectedRanges != '[]'}" th:text="#{vulns.ranges}">Ranges</div>
+            <pre class="block" th:if="${a.detail.affectedRanges != null and a.detail.affectedRanges != '[]'}" th:text="${a.detail.affectedRanges}">[]</pre>
+            <div class="chips" style="margin-top:10px" th:if="${!a.seen.isEmpty()}">
+                <a class="chip" th:each="v : ${a.seen}"
+                   th:href="@{/packages/view(eco=${a.detail.row.ecosystem}, name=${a.detail.row.packageName}, version=${v.version})}">
+                    <span class="mono" th:text="${v.version}">1</span>
+                    <span class="badge" th:classappend="${v.retryLater()} ? 'retry' : (${v.lastVerdict == 'ALLOW'} ? 'allow' : 'block')" th:text="${v.lastVerdict}">ALLOW</span>
+                    <span class="small muted" th:text="${v.hits} + '×'">1×</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

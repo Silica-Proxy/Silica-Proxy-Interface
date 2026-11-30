@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::#page})}">
+<head><title th:text="#{nav.decisions} + ' · SilicaProxy Console'">Decisions · SilicaProxy Console</title></head>
+<body>
+<div id="page">
+    <div class="page-head">
+        <div>
+            <div class="subtitle" th:text="#{decisions.subtitle}">Audit log</div>
+            <h1 th:text="#{nav.decisions}">Decisions</h1>
+            <p class="lead" th:text="#{decisions.lead}">Every download seen by the proxy, with its verdict and the step that made it.
+                Click a row for details.</p>
+        </div>
+        <div class="btn-row">
+            <a class="btn secondary small" th:href="@{/decisions} + '?' + ${query} + (${live} ? '' : '&live=1')"
+               th:text="${live} ? #{decisions.live.stop} : #{decisions.live.start}">⏵ Live</a>
+            <a class="btn secondary small" th:href="@{/decisions/export.csv} + '?' + ${query}">⇩ Export CSV</a>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+        <form class="filters" method="get" th:action="@{/decisions}">
+            <input type="hidden" name="live" th:if="${live}" value="1">
+            <div class="field">
+                <label for="f-range" th:text="#{common.period}">Period</label>
+                <select id="f-range" name="range">
+                    <option th:each="r : ${ranges}" th:value="${r.label()}" th:text="${@fmt.range(r)}" th:selected="${form.range == r.label()}">24h</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="f-from" th:text="#{decisions.from}">From</label>
+                <input id="f-from" type="datetime-local" name="from" th:value="${form.from}">
+            </div>
+            <div class="field">
+                <label for="f-to" th:text="#{decisions.to}">To</label>
+                <input id="f-to" type="datetime-local" name="to" th:value="${form.to}">
+            </div>
+            <div class="field">
+                <label for="f-verdict" th:text="#{common.verdict}">Verdict</label>
+                <select id="f-verdict" name="verdict">
+                    <option value="" th:text="#{common.all}">All</option>
+                    <option value="ALLOW" th:selected="${form.verdict == 'ALLOW'}">ALLOW</option>
+                    <option value="BLOCK" th:selected="${form.verdict == 'BLOCK'}">BLOCK</option>
+                    <option value="RETRY" th:selected="${form.verdict == 'RETRY'}" th:text="#{verdict.retry}">429 (retry later)</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="f-source" th:text="#{common.step}">Step</label>
+                <select id="f-source" name="source">
+                    <option value="" th:text="#{common.allFem}">All</option>
+                    <option th:each="s : ${allSources}" th:value="${s.code}" th:text="${s.label}" th:selected="${form.source == s.code}">x</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="f-eco" th:text="#{common.ecosystem}">Ecosystem</label>
+                <select id="f-eco" name="eco">
+                    <option value="" th:text="#{common.all}">All</option>
+                    <option th:each="e : ${ecosystems}" th:value="${e}" th:text="${@fmt.ecosystemLabel(e)}" th:selected="${form.eco == e}">npm</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="f-pkg" th:text="#{common.package}">Package</label>
+                <input id="f-pkg" type="search" name="pkg" th:value="${form.pkg}" th:placeholder="#{decisions.pkg.placeholder}" size="18">
+            </div>
+            <div class="field">
+                <label for="f-version" th:text="#{common.version}">Version</label>
+                <input id="f-version" type="search" name="version" th:value="${form.version}" size="9">
+            </div>
+            <div class="field">
+                <label for="f-client" th:text="#{common.client}">Client</label>
+                <input id="f-client" type="search" name="client" th:value="${form.client}" th:placeholder="#{decisions.client.placeholder}" size="14">
+            </div>
+            <div class="btn-row">
+                <button class="btn" type="submit" th:text="#{common.filter}">Filter</button>
+                <a class="btn secondary" th:href="@{/decisions}" th:text="#{decisions.reset}">Reset</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="card flush">
+        <div class="card-head" style="padding-bottom:10px">
+            <span class="muted small">
+                <th:block th:text="#{decisions.from}">From</th:block> <b th:text="${@fmt.dateTime(filter.from)}">…</b>
+                <th:block th:text="#{decisions.toLower}">to</th:block> <b th:text="${@fmt.dateTime(filter.to)}">…</b>
+            </span>
+            <span th:if="${live}" class="badge info"><span class="spinner" style="transform:scale(.7)"></span> live · 5 s</span>
+        </div>
+        <th:block th:if="${live}"><div th:replace="~{fragments/decisions :: poller(cursor=${newestCursor ?: liveStart})}"></div></th:block>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th th:text="#{common.date}">Date</th><th th:text="#{common.eco}">Eco.</th><th th:text="#{common.package}">Package</th><th th:text="#{common.version}">Version</th><th th:text="#{common.verdict}">Verdict</th><th th:text="#{common.step}">Step</th>
+                    <th class="num">ms</th><th th:text="#{common.client}">Client</th>
+                </tr>
+                </thead>
+                <tbody id="rows-body">
+                <th:block th:replace="~{fragments/decisions :: rows}"></th:block>
+                <tr th:if="${rows.isEmpty()}"><td colspan="8" class="empty" th:text="#{decisions.empty}">No decisions for these filters.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+</body>
+</html>

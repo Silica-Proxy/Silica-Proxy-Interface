@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::#page})}">
+<head><title th:text="#{nav.vulnerabilities} + ' · SilicaProxy Console'">Vulnerabilities · SilicaProxy Console</title></head>
+<body>
+<div id="page">
+    <div class="page-head">
+        <div>
+            <div class="subtitle" th:text="#{vulns.subtitle}">Local database</div>
+            <h1 th:text="#{nav.vulnerabilities}">Vulnerabilities</h1>
+            <p class="lead" th:text="#{vulns.lead}">Advisories ingested from OSV, GHSA, GitLab Advisory and OpenSSF (malicious packages).</p>
+        </div>
+        <form class="filters" method="get" th:action="@{/vulnerabilities}">
+            <input type="search" name="q" th:value="${q}" th:placeholder="#{vulns.search.placeholder}" size="34" th:aria-label="#{common.search}">
+            <button class="btn" type="submit" th:text="#{common.search}">Search</button>
+        </form>
+    </div>
+
+    <div class="grid kpis">
+        <div class="card kpi"><div class="label" th:text="#{vulns.records}">Records</div><div class="value" th:text="${@fmt.number(total)}">0</div>
+            <div class="hint" th:text="#{vulns.records.hint}">one row per affected package</div></div>
+        <div class="card kpi" th:each="e : ${totalsByEco}"><div class="label" th:text="${@fmt.ecosystemLabel(e.key)}">npm</div>
+            <div class="value" th:text="${@fmt.number(e.value)}">0</div></div>
+        <div class="card kpi block"><div class="label">Malware</div><div class="value" th:text="${@fmt.number(malwareTotal)}">0</div>
+            <div class="hint" th:text="#{vulns.malware.hint}">always blocked</div></div>
+    </div>
+
+    <div class="card flush" style="margin-top:16px" th:if="${results != null}">
+        <h2 th:text="#{vulns.resultsFor(${q})}">Results for “q”</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Advisory</th><th th:text="#{common.source}">Source</th><th th:text="#{common.eco}">Eco.</th><th th:text="#{common.package}">Package</th><th class="num">CVSS</th><th th:text="#{common.summary}">Summary</th><th th:text="#{common.published}">Published</th></tr></thead>
+                <tbody>
+                <tr th:each="v : ${results}">
+                    <td class="nowrap"><a th:href="@{/vulnerabilities/{id}(id=${v.id})}" th:text="${v.id}">id</a>
+                        <span class="badge malware" th:if="${v.malware()}">malware</span></td>
+                    <td class="small" th:text="${v.source}">OSV</td>
+                    <td><span class="eco" th:text="${v.ecosystem}">npm</span></td>
+                    <td class="wrap-anywhere"><a th:href="@{/packages/view(eco=${v.ecosystem}, name=${v.packageName})}" th:text="${v.packageName}">pkg</a></td>
+                    <td class="num"><span th:text="${v.score != null} ? ${v.score} : '?'">7.5</span>
+                        <span class="small muted" th:if="${v.inheritedScore}" th:title="#{vulns.inherited}">↳</span></td>
+                    <td class="small" th:text="${@fmt.truncate(v.summary, 110)}">…</td>
+                    <td class="small nowrap" th:text="${@fmt.day(v.publishedAt)}">…</td>
+                </tr>
+                <tr th:if="${results.isEmpty()}"><td colspan="7" class="empty" th:text="#{common.noResults}">No results.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="grid two" style="margin-top:16px">
+        <div class="card flush">
+            <h2 th:text="#{vulns.bySource}">Inventory by source</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th th:text="#{common.source}">Source</th><th class="num" th:each="e : ${ecosystems}" th:text="${@fmt.ecosystemLabel(e)}">npm</th></tr></thead>
+                    <tbody>
+                    <tr th:each="s : ${bySource}">
+                        <td th:text="${s.key}">OSV</td>
+                        <td class="num" th:each="e : ${ecosystems}" th:text="${@fmt.number(s.value[e] ?: 0)}">0</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card flush">
+            <h2 th:text="#{vulns.recentMalware}">Latest malicious packages</h2>
+            <div class="table-wrap">
+                <table>
+                    <tbody>
+                    <tr th:each="v : ${recentMalware}">
+                        <td class="nowrap"><a th:href="@{/vulnerabilities/{id}(id=${v.id})}" th:text="${v.id}">MAL</a></td>
+                        <td><span class="eco" th:text="${v.ecosystem}">npm</span></td>
+                        <td class="wrap-anywhere"><a th:href="@{/packages/view(eco=${v.ecosystem}, name=${v.packageName})}" th:text="${v.packageName}">pkg</a></td>
+                        <td class="small nowrap" th:text="${@fmt.ago(v.importedAt)}">…</td>
+                    </tr>
+                    <tr th:if="${recentMalware.isEmpty()}"><td class="empty" th:text="#{common.none}">None.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card flush" style="margin-top:16px" id="failed">
+        <h2><th:block th:text="#{vulns.failed}">OSV advisories that failed to ingest</th:block> (<span th:text="${#lists.size(failed)}">0</span>)</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th th:text="#{common.eco}">Eco.</th><th>Advisory</th><th class="num" th:text="#{vulns.attempts}">Attempts</th><th th:text="#{vulns.lastFailure}">Last failure</th><th th:text="#{error.title}">Error</th></tr></thead>
+                <tbody>
+                <tr th:each="f : ${failed}">
+                    <td><span class="eco" th:text="${f.ecosystem}">npm</span></td>
+                    <td class="mono" th:text="${f.advisoryId}">id</td>
+                    <td class="num" th:text="${f.attempts}">1</td>
+                    <td class="small nowrap" th:text="${@fmt.ago(f.lastFailedAt)}">…</td>
+                    <td class="small wrap-anywhere" th:text="${@fmt.truncate(f.lastError, 200)}">…</td>
+                </tr>
+                <tr th:if="${failed.isEmpty()}"><td colspan="5" class="empty" th:text="#{vulns.noFailures}">✓ No failures.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="grid two" style="margin-top:16px">
+        <div class="card flush">
+            <h2 th:text="#{vulns.anomalies}">Ingestion anomalies</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Advisory</th><th th:text="#{common.package}">Package</th><th th:text="#{vulns.suspicious}">Suspicious version</th><th th:text="#{vulns.detected}">Detected</th></tr></thead>
+                    <tbody>
+                    <tr th:each="a : ${anomalies}">
+                        <td class="nowrap"><a th:href="@{/vulnerabilities/{id}(id=${a.vulnerabilityId})}" th:text="${a.vulnerabilityId}">id</a></td>
+                        <td class="wrap-anywhere"><span class="eco" th:text="${a.ecosystem}">npm</span> <span th:text="${a.packageName}">pkg</span></td>
+                        <td class="mono wrap-anywhere" th:text="${a.suspiciousVersion}">v</td>
+                        <td class="small nowrap" th:text="${@fmt.ago(a.detectedAt)}">…</td>
+                    </tr>
+                    <tr th:if="${anomalies.isEmpty()}"><td colspan="4" class="empty" th:text="#{common.noneFem}">None.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card flush">
+            <h2 th:text="#{vulns.severityMapping}">Severity mapping</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th th:text="#{vulns.level}">Level</th><th class="num">CVSS min</th><th class="num">CVSS max</th></tr></thead>
+                    <tbody>
+                    <tr th:each="m : ${mappings}">
+                        <td><span class="badge" th:classappend="${m.level == 'CRITICAL' or m.level == 'HIGH'} ? 'block' : (${m.level == 'MEDIUM'} ? 'retry' : 'info')"
+                                  th:text="${m.level}">HIGH</span></td>
+                        <td class="num" th:text="${m.minCvss}">7.0</td>
+                        <td class="num" th:text="${m.maxCvss}">8.9</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

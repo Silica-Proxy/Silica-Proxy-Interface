@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::#page})}">
+<head><title th:text="#{nav.packages} + ' · SilicaProxy Console'">Packages · SilicaProxy Console</title></head>
+<body>
+<div id="page">
+    <div class="page-head">
+        <div>
+            <div class="subtitle" th:text="#{packages.subtitle}">Search</div>
+            <h1 th:text="#{nav.packages}">Packages</h1>
+            <p class="lead" th:text="#{packages.lead}">Everything the proxy knows about a package: requested versions, verdicts, vulnerabilities,
+                policies, external validation.</p>
+        </div>
+    </div>
+    <div class="card" style="max-width:820px">
+        <div class="flash error" th:if="${formError != null}" th:text="${formError}">err</div>
+        <form class="filters" method="get" th:action="@{/packages}">
+            <div class="field">
+                <label for="p-eco" th:text="#{common.ecosystem}">Ecosystem</label>
+                <select id="p-eco" name="eco">
+                    <option th:each="e : ${ecosystems}" th:value="${e}" th:text="${@fmt.ecosystemLabel(e)}" th:selected="${eco == e}">npm</option>
+                </select>
+            </div>
+            <div class="field" style="flex:1">
+                <label for="p-name" th:text="#{packages.name}">Package name</label>
+                <input id="p-name" type="search" name="name" th:value="${name}" required autofocus
+                       placeholder="lodash, @scope/pkg, requests, org.apache.logging.log4j:log4j-core">
+            </div>
+            <div class="field">
+                <label for="p-version" th:text="#{packages.versionOptional}">Version (optional)</label>
+                <input id="p-version" type="search" name="version" th:value="${version}" size="12">
+            </div>
+            <button class="btn" type="submit" th:text="#{packages.open}">Open the package page</button>
+        </form>
+    </div>
+</div>
+</body>
+</html>

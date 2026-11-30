@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::#page})}">
+<head><title th:text="#{nav.caches} + ' · SilicaProxy Console'">Caches · SilicaProxy Console</title></head>
+<body>
+<div id="page">
+    <div class="page-head">
+        <div>
+            <div class="subtitle" th:text="#{caches.subtitle}">Derived data</div>
+            <h1 th:text="#{nav.caches}">Caches</h1>
+            <p class="lead" th:text="#{caches.lead}">What the proxy keeps to decide fast. Expired entries are purged by scheduled jobs.</p>
+        </div>
+    </div>
+    <div class="grid three">
+        <div class="card" th:each="c : ${stats}">
+            <div class="card-head"><h2 th:text="${c.label}">cache</h2><code class="small muted" th:text="${c.table}">t</code></div>
+            <div style="font-size:24px;font-weight:650" th:text="${@fmt.number(c.total)}">0</div>
+            <div class="small muted" th:text="${c.expired != null} ? #{caches.expiredPending(${@fmt.number(c.expired)})} : #{caches.noExpiry}">…</div>
+            <p class="small muted" th:text="${c.description}">desc</p>
+        </div>
+    </div>
+    <div class="grid two" style="margin-top:16px">
+        <div class="card flush">
+            <h2 th:text="#{caches.bySource}">API cache by source</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th th:text="#{common.source}">Source</th><th class="num" th:text="#{caches.secure}">Safe</th><th class="num" th:text="#{caches.insecure}">Unsafe</th><th class="num" th:text="#{caches.expired}">Expired</th></tr></thead>
+                    <tbody>
+                    <tr th:each="b : ${breakdown}">
+                        <td><span class="badge" th:classappend="${@sources.tone(b.source)}" th:text="${@sources.label(b.source)}">src</span></td>
+                        <td class="num" th:text="${@fmt.number(b.secure)}">0</td>
+                        <td class="num" th:text="${@fmt.number(b.insecure)}">0</td>
+                        <td class="num" th:text="${@fmt.number(b.expired)}">0</td>
+                    </tr>
+                    <tr th:if="${breakdown.isEmpty()}"><td colspan="4" class="empty" th:text="#{caches.empty}">Empty cache.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card">
+            <h2 th:text="#{caches.searchTitle}">Search the API cache</h2>
+            <form class="filters" method="get" th:action="@{/caches}">
+                <input type="search" name="q" th:value="${q}" th:placeholder="#{common.packagePlaceholder}" required th:aria-label="#{common.package}">
+                <button class="btn" type="submit" th:text="#{common.search}">Search</button>
+            </form>
+            <table th:if="${entries != null}" style="margin-top:12px">
+                <thead><tr><th th:text="#{common.package}">Package</th><th th:text="#{common.verdict}">Verdict</th><th th:text="#{common.source}">Source</th><th th:text="#{common.expires}">Expires</th><th></th></tr></thead>
+                <tbody>
+                <tr th:each="e : ${entries}">
+                    <td class="wrap-anywhere"><span class="eco" th:text="${e.ecosystem}">npm</span>
+                        <a th:href="@{/packages/view(eco=${e.ecosystem}, name=${e.packageName}, version=${e.version})}" th:text="${e.packageName} + '@' + ${e.version}">x</a></td>
+                    <td><span class="badge" th:classappend="${e.secure} ? 'allow' : 'block'" th:text="${e.secure} ? #{caches.secure.short} : #{caches.insecure.short}">safe</span></td>
+                    <td class="small" th:text="${e.source}">OSV</td>
+                    <td class="small nowrap" th:text="${@fmt.ago(e.expiresAt)}">…</td>
+                    <td>
+                        <form method="post" th:action="@{/external-validation/evict}" style="margin:0" th:data-confirm="#{caches.evict.confirm}">
+                            <input type="hidden" name="eco" th:value="${e.ecosystem}">
+                            <input type="hidden" name="name" th:value="${e.packageName}">
+                            <input type="hidden" name="version" th:value="${e.version}">
+                            <input type="hidden" name="back" th:value="${currentUri}">
+                            <button class="btn secondary small" type="submit" th:disabled="${!isOperator}" th:text="#{common.evict}">Evict</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:if="${entries.isEmpty()}"><td colspan="5" class="empty" th:text="#{caches.noEntries}">No entries.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</body>
+</html>

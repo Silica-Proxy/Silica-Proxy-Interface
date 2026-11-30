@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::#page})}">
+<head><title th:text="#{nav.configuration} + ' · SilicaProxy Console'">Configuration · SilicaProxy Console</title></head>
+<body>
+<div id="page">
+    <div class="page-head">
+        <div>
+            <div class="subtitle" th:text="#{config.subtitle}">Read only</div>
+            <h1 th:text="#{nav.configuration}">Configuration</h1>
+            <p class="lead"><th:block th:text="#{config.lead.before}">Effective proxy configuration</th:block> (<code>silicaproxy.*</code>)<th:block th:text="#{config.lead.after}">, read at startup. Secrets are masked.</th:block></p>
+        </div>
+    </div>
+    <div class="flash warning" th:if="${!config.available}" th:text="#{config.unavailable(${config.reason})}">…</div>
+
+    <th:block th:if="${config.available}">
+        <div class="card flush">
+            <h2 th:text="#{config.policy}">Effective security policy</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th th:text="#{common.ecosystem}">Ecosystem</th><th th:text="#{config.quarantine}">Quarantine</th><th th:text="#{config.severity}">Severity threshold</th><th th:text="#{config.deprecated}">Deprecated versions</th></tr></thead>
+                    <tbody>
+                    <tr th:each="e : ${config.ecosystems}">
+                        <td><b th:text="${@fmt.ecosystemLabel(e.ecosystem)}">npm</b></td>
+                        <td th:text="${e.quarantine}">7 d</td>
+                        <td th:text="${e.severity}">…</td>
+                        <td th:text="${e.deprecation}">…</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="small muted" style="padding:0 18px 12px" th:text="#{config.alwaysOn}">Always on: GitOps policies first, malware always blocked whatever the threshold.</p>
+        </div>
+
+        <div class="card flush" style="margin-top:16px" th:if="${!config.validators.isEmpty()}">
+            <h2 th:text="#{config.validators}">External validators</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th th:text="#{common.service}">Service</th><th th:text="#{config.enabled}">Enabled</th><th>Mode</th><th>Fail-open</th><th th:text="#{config.blocking}">Blocking</th><th class="num">Timeout (s)</th><th class="num" th:text="#{config.await}">Verdict wait (s)</th></tr></thead>
+                    <tbody>
+                    <tr th:each="v : ${config.validators}">
+                        <td><b th:text="${v.name}">svc</b></td>
+                        <td><span class="badge" th:classappend="${v.enabled} ? 'allow' : 'muted'" th:text="${v.enabled} ? #{common.yes} : #{common.no}">yes</span></td>
+                        <td th:text="${v.mode}">ASYNC</td>
+                        <td th:text="${v.failOpen}">false</td>
+                        <td th:text="${v.blocking}">true</td>
+                        <td class="num" th:text="${v.timeoutSeconds}">5</td>
+                        <td class="num" th:text="${v.awaitSeconds}">0</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="grid two" style="margin-top:16px">
+            <div class="card" th:each="s : ${config.sections}">
+                <h2><span class="split-mark"></span><span th:text="${s.name}">section</span></h2>
+                <div class="config-row" th:each="p : ${s.properties}">
+                    <span class="config-key" th:text="${#strings.substringAfter(p.key, s.name + '.') ?: p.key}">key</span>
+                    <span class="config-dots"></span>
+                    <span class="val" th:classappend="${p.masked} ? 'muted'" th:text="${p.value}">value</span>
+                </div>
+            </div>
+        </div>
+    </th:block>
+</div>
+</body>
+</html>

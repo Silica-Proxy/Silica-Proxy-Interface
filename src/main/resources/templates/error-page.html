@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::#page})}">
+<head><title th:text="#{error.title} + ' · SilicaProxy Console'">Error · SilicaProxy Console</title></head>
+<body>
+<div id="page">
+    <div class="page-head">
+        <div>
+            <div class="subtitle" th:text="#{error.title}">Error</div>
+            <h1 th:text="${errorTitle}">Error</h1>
+        </div>
+    </div>
+    <div class="flash error" th:text="${errorMessage}">message</div>
+    <a class="btn secondary" th:href="@{/}" th:text="#{error.back}">Back to the dashboard</a>
+</div>
+</body>
+</html>

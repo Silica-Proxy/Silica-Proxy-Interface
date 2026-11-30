@@ -1,0 +1,17 @@
+# Local development against a proxy running on localhost (API on 8089).
+spring:
+  thymeleaf:
+    cache: false
+  web:
+    resources:
+      cache:
+        period: 0
+
+console:
+  users:
+    - username: viewer
+      password-hash: "{noop}viewer"
+      role: VIEWER
+    - username: operator
+      password-hash: "{noop}operator"
+      role: OPERATOR

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{login.title} + ' · SilicaProxy Console'">Log in · SilicaProxy Console</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+    <link rel="stylesheet" th:href="@{/css/console.css}">
+    <script th:src="@{/js/console.js}"></script>
+</head>
+<body>
+<div class="login-page">
+    <div class="login-card">
+        <img th:src="@{/img/logo.svg}" alt="SilicaProxy">
+        <div class="tag" th:text="#{login.tag}">Administration console</div>
+        <div class="flash error" th:if="${param.error != null}" th:text="#{login.error}">Wrong username or password.</div>
+        <div class="flash success" th:if="${param.logout != null}" th:text="#{login.loggedOut}">You are logged out.</div>
+        <form th:action="@{/login}" method="post">
+            <div class="field">
+                <label for="username" th:text="#{login.username}">Username</label>
+                <input type="text" id="username" name="username" autocomplete="username" autofocus required>
+            </div>
+            <div class="field">
+                <label for="password" th:text="#{login.password}">Password</label>
+                <input type="password" id="password" name="password" autocomplete="current-password" required>
+            </div>
+            <button class="btn" type="submit" th:text="#{login.submit}">Log in</button>
+        </form>
+    </div>
+</div>
+</body>
+</html>

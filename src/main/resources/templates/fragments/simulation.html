@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="simulationResult">
+    <div class="flash error" th:if="${simulationError != null}" th:text="${simulationError}">err</div>
+    <th:block th:if="${simulationError == null}">
+        <div th:if="${single != null}" class="verdict-banner"
+             th:classappend="${single.decision == 'BLOCKED'} ? 'block' : (${single.decision == 'ALLOWED'} ? 'allow' : 'muted')">
+            <span th:with="outcome=${single.decision == 'BLOCKED'} ? #{simulation.blocked} : (${single.decision == 'ALLOWED'} ? #{simulation.allowed} : #{simulation.noRule})"
+                  th:text="#{simulation.single(${singleTarget}, ${outcome})}">…</span>
+        </div>
+        <th:block th:if="${impact != null}" th:with="i=${impact}">
+            <div class="grid kpis" style="margin-bottom:12px">
+                <div class="card kpi block"><div class="label" th:text="#{simulation.newlyBlocked}">Would become blocked</div>
+                    <div class="value" th:text="${#lists.size(i.newlyBlocked)}">0</div>
+                    <div class="hint" th:text="#{simulation.requests(${@fmt.number(i.blockedRequests())})}">0</div></div>
+                <div class="card kpi allow"><div class="label" th:text="#{simulation.newlyAllowed}">Would become allowed</div>
+                    <div class="value" th:text="${#lists.size(i.newlyAllowed)}">0</div>
+                    <div class="hint" th:text="#{simulation.requests(${@fmt.number(i.allowedRequests())})}">0</div></div>
+                <div class="card kpi"><div class="label" th:text="#{simulation.unchanged}">Unchanged</div>
+                    <div class="value" th:text="${i.unchanged}">0</div>
+                    <div class="hint" th:text="#{simulation.examined(${i.candidates}, ${@fmt.range(i.range)})}">…</div></div>
+            </div>
+            <div class="flash warning" th:if="${i.truncated}" th:text="#{simulation.truncated}">Too many versions match: only the most requested ones were replayed.</div>
+            <div class="flash warning" th:each="e : ${i.errors}" th:text="${e}">err</div>
+            <table style="margin-bottom:12px">
+                <thead><tr><th th:text="#{simulation.rule}">Rule</th><th class="num" th:text="#{common.versions}">Versions</th><th class="num" th:text="#{common.requests}">Requests</th></tr></thead>
+                <tbody>
+                <tr th:each="r : ${i.perRule}">
+                    <td><span class="badge" th:classappend="${r.rule.policyAction == 'ALLOW'} ? 'allow' : 'block'" th:text="${r.rule.policyAction}">BLOCK</span>
+                        <span class="mono" th:text="${r.rule.packageName} + ' @ ' + ${r.rule.versionPattern}">x</span></td>
+                    <td class="num" th:text="${r.versions}">0</td>
+                    <td class="num" th:text="${@fmt.number(r.requests)}">0</td>
+                </tr>
+                </tbody>
+            </table>
+            <div th:replace="~{fragments/simulation :: changes(title=#{simulation.newlyBlocked}, list=${i.newlyBlocked})}"></div>
+            <div th:replace="~{fragments/simulation :: changes(title=#{simulation.newlyAllowed}, list=${i.newlyAllowed})}"></div>
+            <p class="small muted" th:text="#{simulation.note}">The replay only considers the simulated rules: rules already in place are ignored,
+                and a package already blocked by a policy is not counted as “allowed”.</p>
+        </th:block>
+        <div th:if="${impact == null and single == null}" class="flash info"
+             th:text="#{simulation.valid(${#lists.size(rules)})}">Valid rules (0). Enter a package and a version, or tick replay, to see their effect.</div>
+    </th:block>
+</th:block>
+
+<div th:fragment="changes(title, list)" style="margin-bottom:12px">
+    <th:block th:if="${!list.isEmpty()}">
+        <h3 th:text="${title}">…</h3>
+        <table>
+            <thead><tr><th th:text="#{common.package}">Package</th><th th:text="#{common.version}">Version</th><th class="num" th:text="#{common.requests}">Requests</th><th th:text="#{common.clients}">Clients</th></tr></thead>
+            <tbody>
+            <tr th:each="c : ${list}" th:if="${cStat.index < 50}">
+                <td class="wrap-anywhere"><a th:href="@{/packages/view(eco=${simEco}, name=${c.packageName}, version=${c.version})}" th:text="${c.packageName}">x</a></td>
+                <td class="mono" th:text="${c.version}">1</td>
+                <td class="num" th:text="${@fmt.number(c.hits)}">0</td>
+                <td class="small" th:text="${#strings.listJoin(c.clients, ', ')}">ci</td>
+            </tr>
+            </tbody>
+        </table>
+    </th:block>
+</div>
+</body>
+</html>

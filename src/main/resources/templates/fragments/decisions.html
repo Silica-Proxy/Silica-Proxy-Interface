@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="rows">
+    <th:block th:each="r : ${rows}"><tr th:replace="~{fragments/decisions :: row(r=${r}, fresh=false)}"></tr></th:block>
+    <tr th:if="${nextCursor != null}" id="load-more">
+        <td colspan="8" style="text-align:center">
+            <button class="btn secondary small" type="button"
+                    th:attr="hx-get=@{/decisions} + '?' + ${query} + '&before=' + ${nextCursor}"
+                    hx-target="closest tr" hx-swap="outerHTML"><th:block th:text="#{decisions.loadMore}">Load more</th:block> <span class="htmx-indicator spinner"></span></button>
+        </td>
+    </tr>
+</th:block>
+
+        <tr th:fragment="row(r, fresh)" class="clickable" th:classappend="${fresh} ? 'fresh'"
+            th:attr="hx-get=@{/decisions/{id}(id=${r.id}, ts=${r.timestamp})}" hx-target="#drawer" hx-swap="innerHTML">
+            <td class="nowrap" th:text="${@fmt.smart(r.timestamp)}" th:title="${@fmt.iso(r.timestamp)}">14:02:11</td>
+            <td><span class="eco" th:text="${r.ecosystem}">npm</span></td>
+            <td class="wrap-anywhere"><b th:text="${r.packageName}">left-pad</b></td>
+            <td class="wrap-anywhere mono" th:text="${r.packageVersion}">1.0.0</td>
+            <td>
+                <span class="badge" th:classappend="${r.retryLater()} ? 'retry' : (${r.verdict == 'ALLOW'} ? 'allow' : 'block')"
+                      th:text="${r.retryLater()} ? '429' : ${r.verdict}">BLOCK</span>
+            </td>
+            <td><span class="badge" th:classappend="${@sources.tone(r.decisionSource)}" th:text="${@sources.label(r.decisionSource)}"
+                      th:title="${r.reason}">Quarantine</span>
+                <div class="small" th:if="${r.awaitsValidation()}" style="margin-top:3px">
+                    <th:block th:if="${r.validationResult() != null}">
+                        <span class="muted" th:text="#{decisions.callback}">→ callback</span>
+                        <span class="badge" th:classappend="${r.validationResult() == 'ALLOWED'} ? 'allow' : (${r.validationResult() == 'BLOCKED'} ? 'block' : 'retry')"
+                              th:text="${r.validationResult()}" th:title="${r.validationService}">ALLOWED</span>
+                        <span class="muted" th:text="${@fmt.smart(r.validationAt)}" th:title="${@fmt.iso(r.validationAt)}">19:12:36</span>
+                    </th:block>
+                    <span class="muted" th:if="${r.validationResult() == null}" th:text="#{decisions.noCallbackYet}">→ no callback yet</span>
+                </div></td>
+            <td class="num" th:text="${r.executionTimeMs}">3</td>
+            <td class="small wrap-anywhere" th:text="${r.client()}">10.0.0.1</td>
+        </tr>
+        <div th:fragment="poller(cursor)" id="live-poller" hx-trigger="every 5s" hx-swap="outerHTML"
+             th:attr="hx-get=@{/decisions/live} + '?' + ${query} + '&after=' + ${cursor}"></div>
+<th:block th:fragment="liveRows">
+        <div th:replace="~{fragments/decisions :: poller(cursor=${newestCursor})}"></div>
+        <template th:if="${!rows.isEmpty()}">
+            <tbody hx-swap-oob="afterbegin:#rows-body">
+            <th:block th:each="r : ${rows}"><tr th:replace="~{fragments/decisions :: row(r=${r}, fresh=true)}"></tr></th:block>
+            </tbody>
+        </template>
+    </th:block>
+
+    <th:block th:fragment="detail">
+        <div class="drawer-backdrop" onclick="document.getElementById('drawer').innerHTML=''"></div>
+        <aside class="drawer" role="dialog" th:aria-label="#{decision.detail}">
+            <button class="btn secondary small close" type="button" onclick="document.getElementById('drawer').innerHTML=''">✕</button>
+            <div class="subtitle"><th:block th:text="#{decision.number}">Decision #</th:block><span th:text="${row.id}">1</span></div>
+            <h2 class="wrap-anywhere"><span th:text="${row.packageName}">pkg</span>@<span th:text="${row.packageVersion}">1</span></h2>
+            <div class="verdict-banner" th:classappend="${row.retryLater()} ? 'retry' : (${row.verdict == 'ALLOW'} ? 'allow' : 'block')">
+                <span th:text="${row.retryLater()} ? #{decision.retryLater} : (${row.verdict == 'ALLOW'} ? '✓ ALLOW' : '⛔ BLOCK')">BLOCK</span>
+                <span class="badge" th:classappend="${source.tone}" th:text="${source.label}">step</span>
+            </div>
+            <p class="muted" th:text="${source.description}">description</p>
+            <div th:if="${row.awaitsValidation()}" class="verdict-banner"
+                 th:classappend="${row.validationResult() == null} ? 'muted' : (${row.validationResult() == 'ALLOWED'} ? 'allow' : (${row.validationResult() == 'BLOCKED'} ? 'block' : 'retry'))">
+                <span th:if="${row.validationResult() != null}"
+                      th:text="#{decision.callback(${row.validationService}, ${row.validationResult()}, ${@fmt.dateTime(row.validationAt)}, ${@fmt.between(row.timestamp, row.validationAt)})}">callback</span>
+                <span th:if="${row.validationResult() == null}" th:text="#{decision.noCallback}">No callback from external validation yet</span>
+            </div>
+            <dl class="props">
+                <dt th:text="#{common.date}">Date</dt><dd th:text="${@fmt.dateTime(row.timestamp)}">…</dd>
+                <dt th:text="#{common.ecosystem}">Ecosystem</dt><dd th:text="${@fmt.ecosystemLabel(row.ecosystem)}">npm</dd>
+                <dt th:text="#{common.step}">Step</dt><dd><code th:text="${row.decisionSource}">X</code></dd>
+                <dt th:text="#{common.reason}">Reason</dt><dd th:text="${row.reason ?: '—'}">…</dd>
+                <dt th:text="#{common.duration}">Duration</dt><dd th:text="${row.executionTimeMs} + ' ms'">…</dd>
+                <dt>URL</dt><dd><code class="wrap-anywhere" th:text="${row.fullUrl}">…</code></dd>
+                <dt th:text="#{decision.clientIp}">Client IP</dt><dd th:text="${row.clientIp ?: '—'}">…</dd>
+                <dt>Client id</dt><dd th:text="${row.clientId ?: '—'}">…</dd>
+                <dt>User-Agent</dt><dd class="small" th:text="${row.userAgent ?: '—'}">…</dd>
+            </dl>
+            <th:block th:if="${events != null}">
+                <h3 style="margin-top:18px" th:text="#{decision.history}">External validation history</h3>
+                <table>
+                    <thead><tr><th th:text="#{common.date}">Date</th><th th:text="#{common.service}">Service</th><th th:text="#{decision.event}">Event</th><th th:text="#{common.result}">Result</th></tr></thead>
+                    <tbody>
+                    <tr th:each="e : ${events}" th:style="${e.occurredAt.isBefore(row.timestamp.minusSeconds(10))} ? 'opacity:.55'">
+                        <td class="small nowrap" th:text="${@fmt.dateTime(e.occurredAt)}">…</td>
+                        <td class="small" th:text="${e.service}">svc</td>
+                        <td class="small"><span th:text="${e.label()}">event</span>
+                            <div class="muted wrap-anywhere" th:if="${e.reason != null}" th:text="${@fmt.truncate(e.reason, 160)}">reason</div>
+                            <div class="muted" th:if="${e.httpStatus != null or e.durationMs != null}"
+                                 th:text="(${e.httpStatus != null} ? 'HTTP ' + ${e.httpStatus} : #{decision.noResponse}) + (${e.durationMs != null} ? ' · ' + ${@fmt.millis(e.durationMs)} : '')">HTTP 400 · 22 ms</div>
+                            <div class="muted wrap-anywhere" th:if="${e.callerIp != null}" th:text="#{decision.fromIp(${e.callerIp})}">ip</div>
+                            <details th:if="${e.requestUrl != null or e.responseExcerpt != null}">
+                                <summary class="muted" th:text="#{decision.callDetail}">call details</summary>
+                                <div class="wrap-anywhere" th:if="${e.requestUrl != null}"><th:block th:text="#{decision.sentUrl}">URL sent:</th:block> <code th:text="${e.requestUrl}">url</code></div>
+                                <pre class="block" th:if="${e.responseExcerpt != null}" th:text="${e.responseExcerpt}">response</pre>
+                            </details></td>
+                        <td><span class="badge" th:classappend="${e.result() == 'ALLOWED'} ? 'allow' : (${e.result() == 'BLOCKED'} ? 'block' : (${e.result() == 'SENT'} ? 'info' : 'retry'))"
+                                  th:text="${e.result()}">ALLOWED</span></td>
+                    </tr>
+                    <tr th:if="${events.isEmpty()}"><td colspan="4" class="empty" th:text="#{decision.noEvents}">No events recorded.</td></tr>
+                    </tbody>
+                </table>
+                <p class="small muted" th:text="#{decision.olderGreyed}">Events before this request are greyed out.</p>
+            </th:block>
+            <div class="flash warning" th:if="${eventsError != null}" th:text="${eventsError}">err</div>
+            <div class="btn-row" style="margin-top:18px">
+                <a class="btn" th:href="@{/packages/view(eco=${row.ecosystem}, name=${row.packageName}, version=${row.packageVersion})}" th:text="#{decision.packagePage}">Package page</a>
+                <a class="btn secondary" th:href="@{/decisions(range='7d', eco=${row.ecosystem}, pkg='=' + ${row.packageName})}" th:text="#{decision.packageHistory}">Package history</a>
+                <a class="btn secondary" th:if="${!#strings.isEmpty(row.client())}" th:href="@{/decisions(range='24h', client=${row.client()})}" th:text="#{decision.clientRequests}">Requests from this client</a>
+            </div>
+        </aside>
+    </th:block>
+</body>
+</html>

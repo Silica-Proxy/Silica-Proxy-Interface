@@ -1,0 +1,133 @@
+/*
+ * Copyright 2026 SilicaProxy Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.silicaproxy.console.web;
+
+import com.silicaproxy.console.config.I18n;
+import com.silicaproxy.console.client.PrometheusSample;
+import com.silicaproxy.console.client.PrometheusScraper;
+import com.silicaproxy.console.client.ProxyApiClient;
+import com.silicaproxy.console.client.ProxyDtos.EvictionResult;
+import com.silicaproxy.console.client.AdminDtos.ServiceCount;
+import com.silicaproxy.console.client.AdminDtos.StatusCount;
+import com.silicaproxy.console.client.ProxyAdminClient;
+import jakarta.servlet.http.HttpSession;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+/**
+ * External validators : per-service statistics, pending queue, permanent BLOCKED verdicts, targeted eviction.
+ */
+@Controller
+public class ExternalValidationController {
+
+    private final ProxyAdminClient admin;
+    private final PrometheusScraper prometheus;
+    private final ProxyApiClient api;
+    private final ActionRunner actions;
+
+    public ExternalValidationController(ProxyAdminClient admin, PrometheusScraper prometheus, ProxyApiClient api,
+                                        ActionRunner actions) {
+        this.admin = admin;
+        this.prometheus = prometheus;
+        this.api = api;
+        this.actions = actions;
+    }
+
+    /**
+     * Everything known about one validator.
+     *
+     * @param calls counters of calls since the proxy started, by result (Prometheus)
+     */
+    public record ServiceStats(String name, Map<String, Long> cacheByStatus, long blockedVerdicts, Map<String, Long> calls,
+                               String modes) {
+        public ServiceStats {
+            cacheByStatus = Map.copyOf(cacheByStatus);
+            calls = Map.copyOf(calls);
+        }
+
+        public long errors() {
+            return calls.getOrDefault("ERROR", 0L) + calls.getOrDefault("TRIGGER_ERROR", 0L);
+        }
+    }
+
+    @GetMapping("/external-validation")
+    public String overview(@RequestParam(required = false) @Nullable String q,
+                           @RequestParam(required = false) @Nullable String eco,
+                           HttpSession session, Model model) {
+        String ecosystem = Ecosystems.resolve(eco, session);
+        List<StatusCount> counts = admin.validationStatusCounts();
+        List<ServiceCount> verdictCounts = admin.blockedVerdictCounts();
+        PrometheusScraper.Snapshot metrics = prometheus.current();
+        List<PrometheusSample> calls = metrics.find("silicaproxy_external_validation_calls_total");
+
+        TreeSet<String> names = new TreeSet<>();
+        counts.forEach(c -> names.add(c.service()));
+        verdictCounts.forEach(c -> names.add(c.service()));
+        calls.forEach(s -> names.add(s.label("service")));
+        names.remove("");
+        List<ServiceStats> services = names.stream().map(name -> {
+            Map<String, Long> byStatus = new TreeMap<>();
+            TreeSet<String> modes = new TreeSet<>();
+            counts.stream().filter(c -> c.service().equals(name)).forEach(c -> {
+                byStatus.merge(c.status(), c.count(), Long::sum);
+                modes.add(c.mode());
+            });
+            Map<String, Long> callsByResult = new TreeMap<>();
+            calls.stream().filter(s -> s.label("service").equals(name))
+                    .forEach(s -> callsByResult.merge(s.label("result"), (long) s.value(), Long::sum));
+            calls.stream().filter(s -> s.label("service").equals(name)).forEach(s -> modes.add(s.label("type").toUpperCase(java.util.Locale.ROOT)));
+            long blocked = verdictCounts.stream().filter(c -> c.service().equals(name)).mapToLong(ServiceCount::count).sum();
+            return new ServiceStats(name, byStatus, blocked, callsByResult, String.join(" / ", modes));
+        }).toList();
+
+        model.addAttribute("eco", ecosystem);
+        model.addAttribute("q", q);
+        model.addAttribute("services", services);
+        model.addAttribute("metricsAvailable", metrics.available());
+        model.addAttribute("awaitInProgress", metrics.value("silicaproxy_external_validation_await_in_progress"));
+        model.addAttribute("pending", admin.pendingValidations(200));
+        model.addAttribute("rejected", admin.rejectedCallbacks(50));
+        model.addAttribute("verdicts", admin.blockedVerdicts(ecosystem, q, 200));
+        model.addAttribute("now", Instant.now());
+        return "external-validation";
+    }
+
+    @PostMapping("/external-validation/evict")
+    public String evict(@RequestParam String eco, @RequestParam String name, @RequestParam String version,
+                        @RequestParam(required = false) @Nullable String back, RedirectAttributes redirect) {
+        String target = eco + ":" + name + "@" + version;
+        actions.run("action.evict", target, () -> {
+            EvictionResult result = api.evictExternalValidation(Ecosystems.require(eco), name.strip(), version.strip());
+            return result.total() == 0
+                    ? I18n.t("action.evict.nothing", target)
+                    : I18n.t("action.evict.done", target, result.externalValidationCache(), result.externalValidationVerdicts(),
+                    result.apiCache());
+        }, redirect);
+        return Redirects.to(back, "/external-validation");
+    }
+}

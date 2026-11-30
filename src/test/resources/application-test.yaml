@@ -1,0 +1,15 @@
+console:
+  proxy:
+    api-key-audit: test-audit-key
+    api-key-action: test-action-key
+    read-timeout: 3s
+  users:
+    - username: viewer
+      password-hash: "{noop}viewer"
+      role: VIEWER
+    - username: operator
+      password-hash: "{noop}operator"
+      role: OPERATOR
+spring:
+  thymeleaf:
+    cache: false

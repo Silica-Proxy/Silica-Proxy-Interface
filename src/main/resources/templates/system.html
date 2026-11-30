@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::#page})}">
+<head><title th:text="#{nav.system} + ' · SilicaProxy Console'">System · SilicaProxy Console</title></head>
+<body>
+<div id="page" th:with="s=${system}">
+    <div class="page-head">
+        <div>
+            <div class="subtitle" th:text="#{system.subtitle}">Operations</div>
+            <h1 th:text="#{nav.system}">System</h1>
+            <p class="lead"><th:block th:text="#{system.lead.before}">Proxy health</th:block> (<code th:text="${proxyBaseUrl}">url</code>)<th:block th:text="#{system.lead.after}">, CA certificate, upstream hosts and action log.</th:block></p>
+        </div>
+    </div>
+
+    <div class="grid two">
+        <div class="card">
+            <div class="card-head"><h2 th:text="#{system.health}">Health</h2>
+                <span class="badge" th:classappend="${s.tone()}" th:text="${s.status}">UP</span></div>
+            <div class="flash error" th:if="${s.healthError != null}" th:text="${s.healthError}">err</div>
+            <table th:if="${s.health != null}">
+                <tbody>
+                <tr th:each="c : ${s.health.componentsOrEmpty()}">
+                    <td><b th:text="${c.key}">db</b></td>
+                    <td><span class="badge" th:classappend="${c.value.status == 'UP'} ? 'allow' : (${c.value.status == 'DOWN'} ? 'block' : 'retry')"
+                              th:text="${c.value.status}">UP</span></td>
+                    <td class="small">
+                        <div th:each="d : ${c.value.detailsOrEmpty()}"><span class="muted" th:text="${d.key}">k</span> :
+                            <span class="wrap-anywhere" th:text="${d.value}">v</span></div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2 th:text="#{system.ca}">CA certificate (TLS interception)</h2>
+            <p class="small muted" th:text="#{system.ca.help}">Clients (npm, pip, Maven, Artifactory, Nexus) must trust this certificate to go through the proxy.</p>
+            <div class="btn-row" style="margin-bottom:12px">
+                <a class="btn" th:href="@{/system/ca.pem}" th:text="#{system.ca.download}">⇩ Download the certificate</a>
+                <span class="badge" th:if="${s.caDaysRemaining != null}" th:classappend="${s.caDaysRemaining < 30} ? 'retry' : 'allow'"
+                      th:text="#{system.ca.expiresIn(${s.caDaysRemaining})}">…</span>
+            </div>
+            <div class="tabs" role="tablist">
+                <a href="#ca-npm" class="active" onclick="showCa(event,'ca-npm')">npm</a>
+                <a href="#ca-pip" onclick="showCa(event,'ca-pip')">pip</a>
+                <a href="#ca-maven" onclick="showCa(event,'ca-maven')">Maven / Java</a>
+                <a href="#ca-repo" onclick="showCa(event,'ca-repo')">Artifactory / Nexus</a>
+            </div>
+            <pre class="block ca-help" id="ca-npm" th:text="#{system.ca.npm}">npm config set cafile /path/silicaproxy-ca.crt
+# or: export NODE_EXTRA_CA_CERTS=/path/silicaproxy-ca.crt</pre>
+            <pre class="block ca-help" id="ca-pip" hidden th:text="#{system.ca.pip}">pip config set global.cert /path/silicaproxy-ca.crt
+# or: export PIP_CERT=/path/silicaproxy-ca.crt</pre>
+            <pre class="block ca-help" id="ca-maven" hidden>keytool -importcert -alias silicaproxy -file silicaproxy-ca.crt \
+  -keystore $JAVA_HOME/lib/security/cacerts -storepass changeit</pre>
+            <pre class="block ca-help" id="ca-repo" hidden th:text="#{system.ca.repo}">Import silicaproxy-ca.crt into the instance truststore
+(Artifactory: Administration › Security › Certificates;
+ Nexus: Security › SSL Certificates), then set SilicaProxy
+as the outbound HTTP(S) proxy of the remote repositories.</pre>
+            <script>
+                function showCa(event, id) {
+                    event.preventDefault();
+                    document.querySelectorAll('.ca-help').forEach(function (e) { e.hidden = e.id !== id; });
+                    event.target.parentElement.querySelectorAll('a').forEach(function (a) { a.classList.toggle('active', a === event.target); });
+                }
+            </script>
+        </div>
+    </div>
+
+    <div class="grid two" style="margin-top:16px">
+        <div class="card flush">
+            <h2><th:block th:text="#{system.throttling}">Upstream throttling</th:block>
+                <span class="badge" th:if="${s.suspendedHosts != null}" th:classappend="${s.suspendedHosts > 0} ? 'retry' : 'allow'"
+                      th:text="#{system.suspended(${s.suspendedHosts})}">0</span></h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th th:text="#{system.host}">Host</th><th th:text="#{system.origin}">Origin</th><th th:text="#{common.result}">Result</th><th class="num" th:text="#{system.sinceStartup}">Since startup</th></tr></thead>
+                    <tbody>
+                    <tr th:each="t : ${throttled}">
+                        <td th:text="${t.label('host')}">host</td>
+                        <td class="small" th:text="${t.label('origin')}">RELAY</td>
+                        <td class="small" th:text="${t.label('outcome')}">RESPONSE</td>
+                        <td class="num" th:text="${#numbers.formatInteger(t.value, 1)}">0</td>
+                    </tr>
+                    <tr th:if="${throttled.isEmpty()}"><td colspan="4" class="empty"
+                        th:text="${metricsAvailable} ? #{system.no429} : #{system.metricsUnavailable}">…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card flush">
+            <h2 th:text="#{system.journal}">Console action log</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th th:text="#{system.when}">When</th><th th:text="#{system.who}">Who</th><th th:text="#{common.action}">Action</th><th th:text="#{common.result}">Result</th></tr></thead>
+                    <tbody>
+                    <tr th:each="j : ${journal}">
+                        <td class="small nowrap" th:text="${@fmt.smart(j.at)}">…</td>
+                        <td th:text="${j.user}">user</td>
+                        <td><span th:text="#{${j.action}}">action</span> <div class="small muted wrap-anywhere" th:text="${j.target}">target</div></td>
+                        <td><span class="badge" th:classappend="${j.success} ? 'allow' : 'block'" th:text="${j.success} ? 'OK' : #{system.failure}">OK</span>
+                            <div class="small muted" th:text="${@fmt.truncate(j.outcome, 140)}">…</div></td>
+                    </tr>
+                    <tr th:if="${journal.isEmpty()}"><td colspan="4" class="empty" th:text="#{system.noActions}">No actions since the console started.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="small muted" style="padding:0 18px 12px"><th:block th:text="#{system.auditTrail}">Durable trail: the console’s logger</th:block> <code>CONSOLE_AUDIT</code>.</p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

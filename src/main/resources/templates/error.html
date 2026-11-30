@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <title th:text="#{error.title} + ' · SilicaProxy Console'">Error · SilicaProxy Console</title>
+    <link rel="stylesheet" th:href="@{/css/console.css}">
+    <script th:src="@{/js/console.js}"></script>
+</head>
+<body>
+<div class="login-page">
+    <div class="login-card">
+        <img th:src="@{/img/logo.svg}" alt="SilicaProxy">
+        <div class="tag" th:text="#{error.status(${status})}">Error</div>
+        <p th:switch="${status}">
+            <span th:case="403" th:text="#{error.403}">Operator role required.</span>
+            <span th:case="404" th:text="#{error.404}">Page not found.</span>
+            <span th:case="*" th:text="${error}">Unexpected error.</span>
+        </p>
+        <a class="btn" th:href="@{/}" th:text="#{error.back}">Back to the dashboard</a>
+    </div>
+</div>
+</body>
+</html>
