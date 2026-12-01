@@ -213,6 +213,7 @@ Quarantine                                          [default] [changed] [env]
   - `PrometheusScraper` and its parser.
 - **`config/`**
   - `SecurityConfig`, `ProxyClientConfig`, `ConsoleProperties`.
+  - `SignedCookieSecurityContextRepository`, `CookieFlashMapManager`, `CookieSigner`, `Cookies`: login, flash messages and preferences in signed cookies, no HTTP session.
   - `I18nConfig` and `I18n`: message bundle and browser language detection.
 - **`service/`**
   - `StatusService`: global status bar and alerts.
@@ -222,9 +223,8 @@ Quarantine                                          [default] [changed] [env]
   - `PolicyYamlParser`.
   - `ConfigViewService`.
   - `DecisionSourceCatalog`.
-  - `AdminActionJournal`.
   - `Formats`.
-- **`web/`**: one controller per screen, `ActionRunner` (action, journal, flash message), `GlobalModelAdvice`.
+- **`web/`**: one controller per screen, `ActionRunner` (action, `CONSOLE_AUDIT` log line, flash message), `GlobalModelAdvice`.
 - **Thymeleaf templates** in `templates/`, and htmx fragments in `templates/fragments/`.
 
 ## Languages
@@ -232,7 +232,7 @@ Quarantine                                          [default] [changed] [env]
 - **Detection:** `AcceptHeaderLocaleResolver` reads the browser's `Accept-Language`. Supported languages are English and French; anything else falls back to English.
 - **Texts:** `messages.properties` (English, default) and `messages_fr.properties` (French), with the same keys. Templates use `#{...}`, Java code uses `I18n.t(...)`.
 - **Formats:** dates, numbers and percentages follow the language (`yyyy-MM-dd` in English, `dd/MM/yyyy` in French).
-- **Shared state:** the status (and its alerts) is cached for every user, so alerts keep a message code and its arguments and are rendered in each reader's language. The action journal keeps the action as a message code; the outcome text is stored in the language of the operator who ran it.
+- **Shared state:** the status (and its alerts) is cached for every user, so alerts keep a message code and its arguments and are rendered in each reader's language.
 - **URLs:** time ranges use `1h`, `6h`, `24h`, `7d`, `30d`. The former `7j` and `30j` are still accepted, so old links keep working.
 
 ## Theme (derived from the logo)
@@ -256,7 +256,7 @@ Quarantine                                          [default] [changed] [env]
   - only the simulated rules are considered;
   - it covers at most 500 distinct versions.
 - **Caches:** eviction is by version only. The proxy exposes no global purge.
-- **Action journal:** it is kept in memory and written to the logs. The console has no persistent state.
+- **Action trail:** operator actions are only written to the `CONSOLE_AUDIT` logger. The console keeps no history, so the logs of every replica must be collected.
 - **Messages from the proxy:** texts that come from the proxy itself (for example the message of a sync action, or a 409 detail) are shown as the proxy sends them.
 
 ## Verification

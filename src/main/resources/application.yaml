@@ -9,12 +9,6 @@ spring:
 
 server:
   port: ${CONSOLE_PORT:8090}
-  servlet:
-    session:
-      timeout: 8h
-      cookie:
-        http-only: true
-        same-site: lax
   error:
     whitelabel:
       enabled: false
@@ -42,6 +36,11 @@ console:
     impact-max-packages: 500
   # Accounts : role VIEWER (read) or OPERATOR (read + actions). Passwords are bcrypt hashes ({bcrypt}$2a$...).
   users: []
+  # Login, CSRF token and flash messages live in signed cookies (no HTTP session) : every replica behind a
+  # load balancer must share the same secret, at least 32 bytes. Unset, a random one is drawn at startup.
+  session:
+    secret: ${CONSOLE_SESSION_SECRET:}
+    timeout: ${CONSOLE_SESSION_TIMEOUT:8h}
 
 logging:
   level:

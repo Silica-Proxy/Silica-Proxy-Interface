@@ -17,8 +17,9 @@
 package com.silicaproxy.console.web;
 
 import com.silicaproxy.console.client.ProxyApiException;
-import com.silicaproxy.console.service.AdminActionJournal;
 import com.silicaproxy.console.service.StatusService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -27,16 +28,17 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.function.Supplier;
 
 /**
- * Runs an operator action against the proxy, journals it and leaves a flash message for the next page.
+ * Runs an operator action against the proxy, logs who ran it to the {@code CONSOLE_AUDIT} logger and leaves a
+ * flash message for the next page. The console keeps no history of its own : the trail is in the logs.
  */
 @Component
 public class ActionRunner {
 
-    private final AdminActionJournal journal;
+    private static final Logger AUDIT = LoggerFactory.getLogger("CONSOLE_AUDIT");
+
     private final StatusService statusService;
 
-    public ActionRunner(AdminActionJournal journal, StatusService statusService) {
-        this.journal = journal;
+    public ActionRunner(StatusService statusService) {
         this.statusService = statusService;
     }
 
@@ -45,10 +47,10 @@ public class ActionRunner {
         String user = auth == null ? "?" : auth.getName();
         try {
             String outcome = call.get();
-            journal.record(user, action, target, true, outcome);
+            AUDIT.info("user={} action={} target={} success=true outcome={}", user, action, target, outcome);
             redirect.addFlashAttribute("flashSuccess", outcome);
         } catch (ProxyApiException | IllegalArgumentException e) {
-            journal.record(user, action, target, false, e.getMessage());
+            AUDIT.info("user={} action={} target={} success=false outcome={}", user, action, target, e.getMessage());
             redirect.addFlashAttribute("flashError", e.getMessage());
         } finally {
             statusService.invalidate();

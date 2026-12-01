@@ -23,7 +23,7 @@ import com.silicaproxy.console.client.ProxyApiException;
 import com.silicaproxy.console.client.ProxyDtos.EvictionResult;
 import com.silicaproxy.console.service.PackageDetailService;
 import com.silicaproxy.console.service.TimeRange;
-import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -67,8 +67,8 @@ public class PackagesController {
     public String search(@RequestParam(required = false) @Nullable String eco,
                          @RequestParam(required = false) @Nullable String name,
                          @RequestParam(required = false) @Nullable String version,
-                         HttpSession session, Model model) {
-        String ecosystem = Ecosystems.resolve(eco, session);
+                         HttpServletRequest request, Model model) {
+        String ecosystem = Ecosystems.resolve(eco, request);
         if (name != null && !name.isBlank() && ecosystem != null) {
             return "redirect:" + viewUrl(ecosystem, name.strip(), version);
         }
@@ -94,8 +94,8 @@ public class PackagesController {
     @GetMapping(value = "/packages/suggest", produces = "application/json")
     @ResponseBody
     public List<String> suggest(@RequestParam(required = false) @Nullable String eco,
-                                @RequestParam(required = false) @Nullable String q, HttpSession session) {
-        String ecosystem = Ecosystems.resolve(eco, session);
+                                @RequestParam(required = false) @Nullable String q, HttpServletRequest request) {
+        String ecosystem = Ecosystems.resolve(eco, request);
         String prefix = q == null ? "" : q.strip();
         if (ecosystem == null || prefix.length() < SUGGEST_MIN_LENGTH || prefix.contains("*")) {
             return List.of();

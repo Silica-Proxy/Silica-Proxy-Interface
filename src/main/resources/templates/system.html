@@ -7,7 +7,7 @@
         <div>
             <div class="subtitle" th:text="#{system.subtitle}">Operations</div>
             <h1 th:text="#{nav.system}">System</h1>
-            <p class="lead"><th:block th:text="#{system.lead.before}">Proxy health</th:block> (<code th:text="${proxyBaseUrl}">url</code>)<th:block th:text="#{system.lead.after}">, CA certificate, upstream hosts and action log.</th:block></p>
+            <p class="lead"><th:block th:text="#{system.lead.before}">Proxy health</th:block> (<code th:text="${proxyBaseUrl}">url</code>)<th:block th:text="#{system.lead.after}">, CA certificate and upstream hosts.</th:block></p>
         </div>
         <a class="btn secondary small" th:if="${grafanaUrl != null and !#strings.isEmpty(grafanaUrl)}" th:href="${grafanaUrl}"
            target="_blank" rel="noopener" th:text="#{layout.grafana}">Grafana ↗</a>
@@ -105,25 +105,6 @@
                     </tbody>
                 </table>
             </div>
-        </div>
-        <div class="card flush">
-            <h2 th:text="#{system.journal}">Console action log</h2>
-            <div class="table-wrap">
-                <table>
-                    <thead><tr><th th:text="#{system.when}">When</th><th th:text="#{system.who}">Who</th><th th:text="#{common.action}">Action</th><th th:text="#{common.result}">Result</th></tr></thead>
-                    <tbody>
-                    <tr th:each="j : ${journal}">
-                        <td class="small nowrap" th:text="${@fmt.smart(j.at)}">…</td>
-                        <td th:text="${j.user}">user</td>
-                        <td><span th:text="#{${j.action}}">action</span> <div class="small muted wrap-anywhere" th:text="${j.target}">target</div></td>
-                        <td><span class="badge" th:classappend="${j.success} ? 'allow' : 'block'" th:text="${j.success} ? 'OK' : #{system.failure}">OK</span>
-                            <div class="small muted" th:text="${@fmt.truncate(j.outcome, 140)}">…</div></td>
-                    </tr>
-                    <tr th:if="${journal.isEmpty()}"><td colspan="4" class="empty" th:text="#{system.noActions}">No actions since the console started.</td></tr>
-                    </tbody>
-                </table>
-            </div>
-            <p class="small muted card-foot"><th:block th:text="#{system.auditTrail}">Durable trail: the console’s logger</th:block> <code>CONSOLE_AUDIT</code>.</p>
         </div>
     </div>
 </div>

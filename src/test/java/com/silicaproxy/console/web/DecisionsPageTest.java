@@ -87,7 +87,7 @@ class DecisionsPageTest extends ProxyPageTestSupport {
 
     @Test
     void theGlobalEcosystemFilterIsRecalledAboveThePage() throws Exception {
-        String html = mvc.perform(get("/decisions").sessionAttr(Ecosystems.SESSION_KEY, "pypi")
+        String html = mvc.perform(get("/decisions").cookie(new jakarta.servlet.http.Cookie(Ecosystems.COOKIE, "pypi"))
                         .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("viewer").roles("VIEWER")))
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 

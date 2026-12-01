@@ -265,9 +265,6 @@ class ConsolePagesTest {
         PROXY.verify(deleteRequestedFor(urlPathEqualTo("/api/external-validation/cache"))
                 .withQueryParam("packageName", equalTo("@scope/pkg"))
                 .withQueryParam("version", equalTo("1.0.0+build")));
-
-        mvc.perform(get("/system").with(user("operator").roles("VIEWER", "OPERATOR")))
-                .andExpect(content().string(allOf(containsString("Vulnerability sync"), containsString("failed"))));
     }
 
     @Test

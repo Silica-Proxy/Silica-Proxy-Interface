@@ -18,7 +18,7 @@ package com.silicaproxy.console.web;
 
 import com.silicaproxy.console.client.ProxyAdminClient;
 import com.silicaproxy.console.client.ProxyApiException;
-import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -59,7 +59,7 @@ public class SearchController {
     }
 
     @GetMapping("/search")
-    public String search(@RequestParam(required = false) @Nullable String q, HttpSession session) {
+    public String search(@RequestParam(required = false) @Nullable String q, HttpServletRequest request) {
         String query = q == null ? "" : q.strip();
         if (query.isEmpty()) {
             return "redirect:/packages";
@@ -73,7 +73,7 @@ public class SearchController {
         if (query.regionMatches(true, 0, "client:", 0, 7) && query.length() > 7) {
             return "redirect:" + clientUrl(query.substring(7).strip());
         }
-        return "redirect:" + packageUrl(query, Ecosystems.selected(session));
+        return "redirect:" + packageUrl(query, Ecosystems.selected(request));
     }
 
     private String advisoryUrl(String query) {

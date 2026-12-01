@@ -23,7 +23,8 @@ import com.silicaproxy.console.service.DashboardService;
 import com.silicaproxy.console.service.StatusService;
 import com.silicaproxy.console.service.DashboardService.Dashboard;
 import com.silicaproxy.console.service.TimeRange;
-import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -70,12 +71,12 @@ public class HomeController {
     }
 
     @GetMapping("/dashboard/body")
-    public String dashboardBody(@RequestParam(defaultValue = "24h") String range, HttpSession session, Model model) {
+    public String dashboardBody(@RequestParam(defaultValue = "24h") String range, HttpServletRequest request, Model model) {
         TimeRange timeRange = TimeRange.parse(range, TimeRange.H24);
         model.addAttribute("range", timeRange);
         model.addAttribute("status", statusService.current());
         try {
-            Dashboard dashboard = dashboardService.build(timeRange, Ecosystems.selected(session));
+            Dashboard dashboard = dashboardService.build(timeRange, Ecosystems.selected(request));
             model.addAttribute("dashboard", dashboard);
             model.addAttribute("chartJson", chartJson(dashboard));
         } catch (ProxyApiException e) {
@@ -87,13 +88,9 @@ public class HomeController {
 
     @GetMapping("/prefs/ecosystem")
     public String ecosystem(@RequestParam(required = false) @Nullable String eco,
-                            @RequestParam(required = false) @Nullable String back, HttpSession session) {
-        String normalized = Ecosystems.normalize(eco);
-        if (normalized == null) {
-            session.removeAttribute(Ecosystems.SESSION_KEY);
-        } else {
-            session.setAttribute(Ecosystems.SESSION_KEY, normalized);
-        }
+                            @RequestParam(required = false) @Nullable String back, HttpServletRequest request,
+                            HttpServletResponse response) {
+        Ecosystems.select(eco, request, response);
         return Redirects.to(back, "/");
     }
 
