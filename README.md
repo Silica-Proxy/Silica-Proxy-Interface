@@ -28,6 +28,7 @@ flowchart LR
 
 - [Screens](#screens)
 - [Quick start](#quick-start)
+- [Docker](#docker)
 - [Configuration](#configuration)
 - [Accounts and roles](#accounts-and-roles)
 - [Running several replicas](#running-several-replicas)
@@ -88,7 +89,7 @@ The local advisory database (OSV, GHSA, GitLab Advisory and OpenSSF malicious pa
 
 ### Prerequisites
 
-- **Java 25.**
+- **Java 25**, or **Docker** (see [Docker](#docker)).
 - **A SilicaProxy that exposes the admin API `/api/admin/**`** (added by the proxy's `feat/admin-read-api` branch).
 - **The proxy API keys:**
   - `SILICAPROXY_API_KEY_AUDIT` for every read (audit log, validation history, configuration, every READ endpoint) and for the simulator;
@@ -120,6 +121,47 @@ java -jar build/libs/silica-proxy-interface-0.1.0.jar
 
 Declare the accounts (see [Accounts and roles](#accounts-and-roles)) and set at least `SILICAPROXY_BASE_URL`, `SILICAPROXY_API_KEY_AUDIT` and `CONSOLE_SESSION_SECRET`. The liveness and readiness probes are at `/actuator/health/liveness` and `/actuator/health/readiness`.
 
+## Docker
+
+A ready-to-run image is published on Docker Hub: [`silicaproxy/silicaproxyinterface`](https://hub.docker.com/r/silicaproxy/silicaproxyinterface), for `linux/amd64` and `linux/arm64`.
+
+1. Hash the password of each account (here `secret`):
+
+   ```bash
+   docker run --rm httpd:alpine htpasswd -bnBC 10 "" 'secret' | tr -d ':\n'
+   ```
+
+2. Generate the session secret **once**, and keep it (secret manager, `.env` file…):
+
+   ```bash
+   openssl rand -base64 48
+   ```
+
+3. Start the console, giving it the proxy URL, the API keys, the session secret and the accounts:
+
+   ```bash
+   docker run -d --name silica-proxy-console -p 8090:8090 \
+     -e SILICAPROXY_BASE_URL=http://proxy.example.com:8089 \
+     -e SILICAPROXY_API_KEY_AUDIT=... \
+     -e SILICAPROXY_API_KEY_ACTION=... \
+     -e CONSOLE_SESSION_SECRET=... \
+     -e CONSOLE_USERS_0_USERNAME=alice \
+     -e 'CONSOLE_USERS_0_PASSWORDHASH={bcrypt}$2y$10$...' \
+     -e CONSOLE_USERS_0_ROLE=OPERATOR \
+     silicaproxy/silicaproxyinterface
+   # → http://localhost:8090
+   ```
+
+- Accounts are `console.users` written as environment variables: `CONSOLE_USERS_<n>_USERNAME`, `CONSOLE_USERS_<n>_PASSWORDHASH` and `CONSOLE_USERS_<n>_ROLE`, with `n` = 0, 1, 2… Keep the hash in single quotes (or in a `--env-file`) so the shell does not expand its `$`.
+- Inside the container, `localhost` is the container itself. For a proxy running on the Docker host, use `SILICAPROXY_BASE_URL=http://host.docker.internal:8089`.
+- `CONSOLE_SESSION_SECRET` signs the login cookie. Behind a load balancer, **give every replica the same value**: otherwise a request reaching another replica sends the user back to the login page. Do not generate it in the `docker run` command itself, or each container (and each restart) gets a different one.
+
+To build the image from the sources instead:
+
+```bash
+docker build -t silica-proxy-console .
+```
+
 ## Configuration
 
 | Variable | Default | Purpose |
@@ -131,6 +173,9 @@ Declare the accounts (see [Accounts and roles](#accounts-and-roles)) and set at 
 | `CONSOLE_PORT` | `8090` | HTTP port of the console |
 | `CONSOLE_SESSION_SECRET` | random at startup | Secret (32 bytes or more) that signs the login and flash cookies. **Set the same value on every replica**; without it, logins do not survive a restart and are not shared behind a load balancer. |
 | `CONSOLE_SESSION_TIMEOUT` | `8h` | How long a login lasts before the user must log in again |
+| `CONSOLE_USERS_<n>_USERNAME` | — | Login of account `n` (`n` = 0, 1, 2…, one index per account) |
+| `CONSOLE_USERS_<n>_PASSWORDHASH` | — | Password hash of account `n`, e.g. `{bcrypt}$2y$10$...` (see [Accounts and roles](#accounts-and-roles)) |
+| `CONSOLE_USERS_<n>_ROLE` | `VIEWER` | Role of account `n`: `VIEWER` or `OPERATOR` |
 
 Other settings (timeouts, maximum audit range, simulator limits) are under `console.*` in [`application.yaml`](src/main/resources/application.yaml).
 
