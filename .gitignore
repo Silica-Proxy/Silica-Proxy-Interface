@@ -8,3 +8,5 @@ bin/
 .vscode/
 .DS_Store
 logs/
+
+TESTS.md
