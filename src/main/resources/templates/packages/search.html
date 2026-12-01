@@ -11,7 +11,7 @@
                 policies, external validation.</p>
         </div>
     </div>
-    <div class="card" style="max-width:820px">
+    <div class="card narrow">
         <div class="flash error" th:if="${formError != null}" th:text="${formError}">err</div>
         <form class="filters" method="get" th:action="@{/packages}">
             <div class="field">
@@ -20,9 +20,10 @@
                     <option th:each="e : ${ecosystems}" th:value="${e}" th:text="${@fmt.ecosystemLabel(e)}" th:selected="${eco == e}">npm</option>
                 </select>
             </div>
-            <div class="field" style="flex:1">
+            <div class="field grow">
                 <label for="p-name" th:text="#{packages.name}">Package name</label>
                 <input id="p-name" type="search" name="name" th:value="${name}" required autofocus
+                       data-suggest="#p-eco" autocomplete="off"
                        placeholder="lodash, @scope/pkg, requests, org.apache.logging.log4j:log4j-core">
             </div>
             <div class="field">
@@ -31,6 +32,27 @@
             </div>
             <button class="btn" type="submit" th:text="#{packages.open}">Open the package page</button>
         </form>
+    </div>
+    <div class="grid two mt narrow">
+        <div class="card flush">
+            <h2 th:text="#{packages.topBlocked}">Most blocked over 7 days</h2>
+            <div class="table-wrap">
+                <table>
+                    <tbody>
+                    <tr th:each="c : ${topBlocked}">
+                        <td><span class="eco" th:text="${c.detail}">npm</span></td>
+                        <td class="wrap-anywhere"><a th:href="@{/packages/view(eco=${c.detail}, name=${c.key})}" th:text="${c.key}">lodash</a></td>
+                        <td class="num"><span class="badge block" th:text="${@fmt.number(c.count)}">0</span></td>
+                    </tr>
+                    <tr th:if="${topBlocked.isEmpty()}"><td class="empty" th:text="#{common.none}">None.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card" id="recent-packages" hidden>
+            <h2 th:text="#{packages.recent}">Recently viewed</h2>
+            <ul class="plain-list"></ul>
+        </div>
     </div>
 </div>
 </body>

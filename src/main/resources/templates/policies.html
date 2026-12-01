@@ -16,7 +16,7 @@
                 <span class="badge" th:classappend="${gitops.effectiveStatus() == 'SUCCESS'} ? 'allow' : (${gitops.effectiveStatus() == 'FAILED'} ? 'block' : 'info')"
                       th:text="${gitops.effectiveStatus()}" th:title="${gitops.errorMessage}">SUCCESS</span>
             </span>
-            <form method="post" th:action="@{/policies/gitops-sync}" style="margin:0">
+            <form class="inline" method="post" th:action="@{/policies/gitops-sync}">
                 <button class="btn" type="submit" th:disabled="${!isOperator}"
                         th:title="${isOperator} ? #{policies.sync.title} : #{common.operatorOnly}" th:text="#{policies.sync}">↻ Sync</button>
             </form>
@@ -33,13 +33,13 @@
                         <option th:each="e : ${ecosystems}" th:value="${e}" th:text="${@fmt.ecosystemLabel(e)}" th:selected="${evalEco == e}">npm</option>
                     </select>
                 </div>
-                <div class="field" style="flex:1"><label for="e-pkg" th:text="#{common.package}">Package</label>
-                    <input id="e-pkg" type="search" name="evalPkg" th:value="${evalPkg}" required></div>
+                <div class="field grow"><label for="e-pkg" th:text="#{common.package}">Package</label>
+                    <input id="e-pkg" type="search" name="evalPkg" th:value="${evalPkg}" required data-suggest="#e-eco" autocomplete="off"></div>
                 <div class="field"><label for="e-ver" th:text="#{common.version}">Version</label>
                     <input id="e-ver" type="search" name="evalVersion" th:value="${evalVersion}" size="10" required></div>
                 <button class="btn" type="submit" th:text="#{policies.evaluate}">Evaluate</button>
             </form>
-            <div style="margin-top:14px" th:if="${evaluation != null}">
+            <div class="mt-m" th:if="${evaluation != null}">
                 <div class="verdict-banner" th:classappend="${evaluation.decision == 'BLOCKED'} ? 'block' : (${evaluation.decision == 'ALLOWED'} ? 'allow' : 'muted')">
                     <span th:text="${evaluation.decision == 'BLOCKED'} ? #{policies.blockedByRule} : (${evaluation.decision == 'ALLOWED'} ? #{policies.allowedByRule} : #{step.policy.none})">…</span>
                 </div>
@@ -55,27 +55,27 @@
                     </tbody>
                 </table>
             </div>
-            <div class="flash error" style="margin-top:14px" th:if="${evaluationError != null}" th:text="${evaluationError}">err</div>
+            <div class="flash error mt-m" th:if="${evaluationError != null}" th:text="${evaluationError}">err</div>
         </div>
 
         <div class="card" id="simulator">
             <h2 th:text="#{policies.simulator}">Simulator</h2>
             <form th:attr="hx-post=@{/policies/simulate}" hx-target="#simulation-result" hx-swap="innerHTML" hx-indicator="#sim-spinner">
-                <div class="filters" style="margin-bottom:10px">
+                <div class="filters mb-s">
                     <div class="field">
                         <label for="s-eco" th:text="#{common.ecosystem}">Ecosystem</label>
                         <select id="s-eco" name="simEco">
                             <option th:each="e : ${ecosystems}" th:value="${e}" th:text="${@fmt.ecosystemLabel(e)}" th:selected="${simEco == e}">npm</option>
                         </select>
                     </div>
-                    <div class="field" style="flex:1"><label for="s-pkg" th:text="#{policies.testOn}">Test on (package)</label>
-                        <input id="s-pkg" type="search" name="simPkg" th:value="${simPkg}"></div>
+                    <div class="field grow"><label for="s-pkg" th:text="#{policies.testOn}">Test on (package)</label>
+                        <input id="s-pkg" type="search" name="simPkg" th:value="${simPkg}" data-suggest="#s-eco" autocomplete="off"></div>
                     <div class="field"><label for="s-ver" th:text="#{policies.versionLower}">version</label>
                         <input id="s-ver" type="search" name="simVersion" th:value="${simVersion}" size="10"></div>
                 </div>
                 <label for="s-yaml" class="small muted" th:text="#{policies.rulesHelp}">Rules (same format as the GitOps repository files)</label>
                 <textarea id="s-yaml" class="code" name="yaml" spellcheck="false" th:text="${simYaml}"></textarea>
-                <div class="btn-row" style="margin-top:10px">
+                <div class="btn-row mt-s">
                     <label class="toggle"><input type="checkbox" name="replay" value="true" checked> <th:block th:text="#{policies.replay}">Replay on the decisions of the last</th:block></label>
                     <select name="replayRange" th:aria-label="#{policies.replayRange}">
                         <option th:each="r : ${ranges}" th:value="${r.label()}" th:text="${@fmt.range(r)}" th:selected="${r.label() == '7d'}">7d</option>
@@ -84,11 +84,11 @@
                     <span id="sim-spinner" class="htmx-indicator"><span class="spinner"></span></span>
                 </div>
             </form>
-            <div id="simulation-result" style="margin-top:14px"></div>
+            <div class="mt-m" id="simulation-result"></div>
         </div>
     </div>
 
-    <div class="card flush" style="margin-top:16px">
+    <div class="card flush mt">
         <div class="card-head">
             <h2><th:block th:text="#{policies.active}">Active rules</th:block> (<span th:text="${#lists.size(policies)}">0</span>)</h2>
             <form class="filters" method="get" th:action="@{/policies}">

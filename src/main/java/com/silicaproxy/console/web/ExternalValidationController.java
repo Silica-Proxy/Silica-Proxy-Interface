@@ -24,6 +24,8 @@ import com.silicaproxy.console.client.ProxyDtos.EvictionResult;
 import com.silicaproxy.console.client.AdminDtos.ServiceCount;
 import com.silicaproxy.console.client.AdminDtos.StatusCount;
 import com.silicaproxy.console.client.ProxyAdminClient;
+import com.silicaproxy.console.client.ProxyApiException;
+import com.silicaproxy.console.service.ProxyRules;
 import jakarta.servlet.http.HttpSession;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Controller;
@@ -64,14 +66,19 @@ public class ExternalValidationController {
      * @param calls counters of calls since the proxy started, by result (Prometheus)
      */
     public record ServiceStats(String name, Map<String, Long> cacheByStatus, long blockedVerdicts, Map<String, Long> calls,
-                               String modes) {
+                               String modes, @Nullable String state) {
         public ServiceStats {
             cacheByStatus = Map.copyOf(cacheByStatus);
             calls = Map.copyOf(calls);
         }
 
+        /** Its BLOCKED verdicts and pending scans count in the proxy's decision (unknown configuration : assumed). */
+        public boolean enforced() {
+            return state == null || "active".equals(state);
+        }
+
         public long errors() {
-            return calls.getOrDefault("ERROR", 0L) + calls.getOrDefault("TRIGGER_ERROR", 0L);
+            return calls.getOrDefault("ERROR", 0L) + calls.getOrDefault("TRIGGER_ERROR", 0L) + calls.getOrDefault("UNKNOWN_VERDICT", 0L);
         }
     }
 
@@ -89,6 +96,10 @@ public class ExternalValidationController {
         counts.forEach(c -> names.add(c.service()));
         verdictCounts.forEach(c -> names.add(c.service()));
         calls.forEach(s -> names.add(s.label("service")));
+        Map<String, ProxyRules.ExternalService> configured = externalServices();
+        if (configured != null) {
+            names.addAll(configured.keySet());
+        }
         names.remove("");
         List<ServiceStats> services = names.stream().map(name -> {
             Map<String, Long> byStatus = new TreeMap<>();
@@ -102,12 +113,22 @@ public class ExternalValidationController {
                     .forEach(s -> callsByResult.merge(s.label("result"), (long) s.value(), Long::sum));
             calls.stream().filter(s -> s.label("service").equals(name)).forEach(s -> modes.add(s.label("type").toUpperCase(java.util.Locale.ROOT)));
             long blocked = verdictCounts.stream().filter(c -> c.service().equals(name)).mapToLong(ServiceCount::count).sum();
-            return new ServiceStats(name, byStatus, blocked, callsByResult, String.join(" / ", modes));
+            if (configured != null && configured.containsKey(name)) {
+                modes.add(configured.get(name).mode().toUpperCase(java.util.Locale.ROOT));
+            }
+            return new ServiceStats(name, byStatus, blocked, callsByResult, String.join(" / ", modes), state(configured, name));
         }).toList();
 
         model.addAttribute("eco", ecosystem);
         model.addAttribute("q", q);
         model.addAttribute("services", services);
+        Map<String, String> states = new TreeMap<>();
+        services.forEach(sv -> {
+            if (sv.state() != null) {
+                states.put(sv.name(), sv.state());
+            }
+        });
+        model.addAttribute("serviceStates", states);
         model.addAttribute("metricsAvailable", metrics.available());
         model.addAttribute("awaitInProgress", metrics.value("silicaproxy_external_validation_await_in_progress"));
         model.addAttribute("pending", admin.pendingValidations(200));
@@ -115,6 +136,28 @@ public class ExternalValidationController {
         model.addAttribute("verdicts", admin.blockedVerdicts(ecosystem, q, 200));
         model.addAttribute("now", Instant.now());
         return "external-validation";
+    }
+
+    /** Services the proxy runs, read from its effective configuration ; {@code null} when unknown. */
+    private @Nullable Map<String, ProxyRules.ExternalService> externalServices() {
+        try {
+            return new ProxyRules(admin.config().propertiesOrEmpty()).externalServices();
+        } catch (ProxyApiException e) {
+            return null;
+        }
+    }
+
+    /** active, disabled, nonBlocking, removed (data left in the proxy's tables), or null when the configuration is unknown. */
+    static @Nullable String state(@Nullable Map<String, ProxyRules.ExternalService> configured, String name) {
+        if (configured == null) {
+            return null;
+        }
+        ProxyRules.ExternalService service = configured.get(name);
+        if (service == null) {
+            return "removed";
+        }
+        String why = service.ignoredBecause();
+        return why == null ? "active" : why;
     }
 
     @PostMapping("/external-validation/evict")

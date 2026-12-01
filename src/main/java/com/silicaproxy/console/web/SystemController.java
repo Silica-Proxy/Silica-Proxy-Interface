@@ -67,6 +67,16 @@ public class SystemController {
         return "system";
     }
 
+    /**
+     * "Retry" of the outage banner : checks the proxy again now instead of waiting for the cached status to expire.
+     */
+    @GetMapping("/status/refresh")
+    public String refreshStatus(@org.springframework.web.bind.annotation.RequestParam(required = false)
+                                @org.jspecify.annotations.Nullable String back) {
+        statusService.invalidate();
+        return Redirects.to(back, "/");
+    }
+
     @GetMapping("/system/ca.pem")
     public ResponseEntity<byte[]> caCertificate() {
         try {

@@ -67,6 +67,15 @@ public class Formats {
     /**
      * "3 min ago" / "in 2 h".
      */
+    /** Time elapsed since {@code instant} ("2 min"), for "since …" sentences. */
+    public String since(@Nullable Instant instant) {
+        if (instant == null) {
+            return "";
+        }
+        Duration d = Duration.between(instant, Instant.now());
+        return span(d.isNegative() ? Duration.ZERO : d);
+    }
+
     public String ago(@Nullable Instant instant) {
         if (instant == null) {
             return I18n.t("time.never");

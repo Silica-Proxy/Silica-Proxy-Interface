@@ -77,7 +77,9 @@ public class VulnerabilitiesController {
             model.addAttribute("results", admin.searchVulnerabilities(q, ecosystem, 100));
         }
         model.addAttribute("recentMalware", admin.recentMalware(ecosystem, 15));
-        model.addAttribute("anomalies", admin.anomalies(ecosystem, 50));
+        // The ecosystem/package of an anomaly are those of the WRONG outer advisory ; the package actually blocked is the
+        // suspicious "name@version", possibly of another ecosystem : never filtered by ecosystem.
+        model.addAttribute("anomalies", admin.anomalies(null, 50));
         model.addAttribute("failed", admin.failedAdvisories(100));
         model.addAttribute("mappings", admin.severityMappings());
         return "vulnerabilities/index";

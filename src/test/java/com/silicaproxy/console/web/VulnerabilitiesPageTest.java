@@ -16,6 +16,7 @@
 
 package com.silicaproxy.console.web;
 
+import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.Test;
 
@@ -39,5 +40,24 @@ class VulnerabilitiesPageTest extends ProxyPageTestSupport {
         // The anomaly's ecosystem is the WRONG outer advisory's : the list is never filtered on it.
         PROXY.verify(getRequestedFor(urlPathEqualTo("/api/admin/vulnerabilities/anomalies"))
                 .withoutQueryParam("ecosystem"));
+    }
+
+    @Test
+    void theAdvisoryPageShowsRelatedIdentifiersAsLinksAndVersionsAsChipsNotJson() throws Exception {
+        Document page = render(get("/vulnerabilities/GHSA-TEST"), "en");
+
+        Element related = page.selectFirst("a.chip[href=https://nvd.nist.gov/vuln/detail/CVE-2099-1]");
+        assertThat(related).isNotNull();
+        assertThat(related.text()).isEqualTo("CVE-2099-1 ↗");
+        assertThat(page.select("span.chip.mono").eachText()).contains("4.17.20");
+        assertThat(page.select("#page pre.block").eachText()).noneMatch(t -> t.startsWith("["));
+        assertThat(page.selectFirst("h1 .badge").text()).isEqualTo("HIGH · 7.4");
+    }
+
+    @Test
+    void searchResultsShowTheSeverityLevel() throws Exception {
+        Document page = render(get("/vulnerabilities").param("q", "lodash"), "en");
+
+        assertThat(page.select("#page td .badge").eachText()).contains("HIGH · 7.4");
     }
 }

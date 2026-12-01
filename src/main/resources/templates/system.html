@@ -9,6 +9,8 @@
             <h1 th:text="#{nav.system}">System</h1>
             <p class="lead"><th:block th:text="#{system.lead.before}">Proxy health</th:block> (<code th:text="${proxyBaseUrl}">url</code>)<th:block th:text="#{system.lead.after}">, CA certificate, upstream hosts and action log.</th:block></p>
         </div>
+        <a class="btn secondary small" th:if="${grafanaUrl != null and !#strings.isEmpty(grafanaUrl)}" th:href="${grafanaUrl}"
+           target="_blank" rel="noopener" th:text="#{layout.grafana}">Grafana ↗</a>
     </div>
 
     <div class="grid two">
@@ -34,7 +36,7 @@
         <div class="card">
             <h2 th:text="#{system.ca}">CA certificate (TLS interception)</h2>
             <p class="small muted" th:text="#{system.ca.help}">Clients (npm, pip, Maven, Artifactory, Nexus) must trust this certificate to go through the proxy.</p>
-            <div class="btn-row" style="margin-bottom:12px">
+            <div class="btn-row mb-s">
                 <a class="btn" th:href="@{/system/ca.pem}" th:text="#{system.ca.download}">⇩ Download the certificate</a>
                 <span class="badge" th:if="${s.caDaysRemaining != null}" th:classappend="${s.caDaysRemaining < 30} ? 'retry' : 'allow'"
                       th:text="#{system.ca.expiresIn(${s.caDaysRemaining})}">…</span>
@@ -45,16 +47,34 @@
                 <a href="#ca-maven" onclick="showCa(event,'ca-maven')">Maven / Java</a>
                 <a href="#ca-repo" onclick="showCa(event,'ca-repo')">Artifactory / Nexus</a>
             </div>
-            <pre class="block ca-help" id="ca-npm" th:text="#{system.ca.npm}">npm config set cafile /path/silicaproxy-ca.crt
-# or: export NODE_EXTRA_CA_CERTS=/path/silicaproxy-ca.crt</pre>
-            <pre class="block ca-help" id="ca-pip" hidden th:text="#{system.ca.pip}">pip config set global.cert /path/silicaproxy-ca.crt
-# or: export PIP_CERT=/path/silicaproxy-ca.crt</pre>
-            <pre class="block ca-help" id="ca-maven" hidden>keytool -importcert -alias silicaproxy -file silicaproxy-ca.crt \
+            <div class="ca-help" id="ca-npm">
+                <div class="code-box"><pre class="block" id="ca-npm-cmd" th:text="#{system.ca.npm}">npm config set cafile /path/silicaproxy-ca.crt</pre>
+                    <button th:replace="~{fragments/badges :: copy(from='#ca-npm-cmd')}"></button></div>
+                <h3 class="mt-m" th:text="#{system.ca.verify}">Check that it works</h3>
+                <div class="code-box"><pre class="block" id="ca-npm-test">npm view lodash version</pre>
+                    <button th:replace="~{fragments/badges :: copy(from='#ca-npm-test')}"></button></div>
+            </div>
+            <div class="ca-help" id="ca-pip" hidden>
+                <div class="code-box"><pre class="block" id="ca-pip-cmd" th:text="#{system.ca.pip}">pip config set global.cert /path/silicaproxy-ca.crt</pre>
+                    <button th:replace="~{fragments/badges :: copy(from='#ca-pip-cmd')}"></button></div>
+                <h3 class="mt-m" th:text="#{system.ca.verify}">Check that it works</h3>
+                <div class="code-box"><pre class="block" id="ca-pip-test">pip download --no-deps --dest /tmp/silicaproxy-test six</pre>
+                    <button th:replace="~{fragments/badges :: copy(from='#ca-pip-test')}"></button></div>
+            </div>
+            <div class="ca-help" id="ca-maven" hidden>
+                <div class="code-box"><pre class="block" id="ca-maven-cmd">keytool -importcert -alias silicaproxy -file silicaproxy-ca.crt \
   -keystore $JAVA_HOME/lib/security/cacerts -storepass changeit</pre>
-            <pre class="block ca-help" id="ca-repo" hidden th:text="#{system.ca.repo}">Import silicaproxy-ca.crt into the instance truststore
-(Artifactory: Administration › Security › Certificates;
- Nexus: Security › SSL Certificates), then set SilicaProxy
-as the outbound HTTP(S) proxy of the remote repositories.</pre>
+                    <button th:replace="~{fragments/badges :: copy(from='#ca-maven-cmd')}"></button></div>
+                <h3 class="mt-m" th:text="#{system.ca.verify}">Check that it works</h3>
+                <div class="code-box"><pre class="block" id="ca-maven-test">mvn -q dependency:get -Dartifact=junit:junit:4.13.2</pre>
+                    <button th:replace="~{fragments/badges :: copy(from='#ca-maven-test')}"></button></div>
+            </div>
+            <div class="ca-help" id="ca-repo" hidden>
+                <pre class="block" th:text="#{system.ca.repo}">Import silicaproxy-ca.crt into the instance truststore</pre>
+                <h3 class="mt-m" th:text="#{system.ca.verify}">Check that it works</h3>
+                <p class="small" th:text="#{system.ca.repo.verify}">From the instance, fetch a package through a remote repository (e.g. lodash): no TLS error should appear.</p>
+            </div>
+            <p class="small muted mt-s" th:text="#{system.ca.verify.help}">A TLS / certificate error means the certificate is not trusted yet; a 403 or 429 is a proxy decision: see the decision log.</p>
             <script>
                 function showCa(event, id) {
                     event.preventDefault();
@@ -65,7 +85,7 @@ as the outbound HTTP(S) proxy of the remote repositories.</pre>
         </div>
     </div>
 
-    <div class="grid two" style="margin-top:16px">
+    <div class="grid two mt">
         <div class="card flush">
             <h2><th:block th:text="#{system.throttling}">Upstream throttling</th:block>
                 <span class="badge" th:if="${s.suspendedHosts != null}" th:classappend="${s.suspendedHosts > 0} ? 'retry' : 'allow'"
@@ -103,7 +123,7 @@ as the outbound HTTP(S) proxy of the remote repositories.</pre>
                     </tbody>
                 </table>
             </div>
-            <p class="small muted" style="padding:0 18px 12px"><th:block th:text="#{system.auditTrail}">Durable trail: the console’s logger</th:block> <code>CONSOLE_AUDIT</code>.</p>
+            <p class="small muted card-foot"><th:block th:text="#{system.auditTrail}">Durable trail: the console’s logger</th:block> <code>CONSOLE_AUDIT</code>.</p>
         </div>
     </div>
 </div>

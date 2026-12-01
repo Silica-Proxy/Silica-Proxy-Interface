@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Severity of an advisory : "malware", or the CVSS level with its score. -->
+<span th:fragment="severity(score, malware)" class="badge"
+      th:classappend="${malware} ? 'malware' : (${score == null} ? 'muted' : (${score >= 7} ? 'block' : (${score >= 4} ? 'retry' : 'info')))"
+      th:text="${malware} ? 'malware' : (${@fmt.severity(score)} + (${score != null} ? ' · ' + ${score} : ''))">HIGH · 7.5</span>
+
+<!-- Verdict of a decision : 429 when the client must retry later, otherwise ALLOW / BLOCK. -->
+<span th:fragment="verdict(retry, verdict)" class="badge"
+      th:classappend="${retry} ? 'retry' : (${verdict == 'ALLOW'} ? 'allow' : 'block')"
+      th:text="${retry} ? '429' : ${verdict}">BLOCK</span>
+
+<!-- Copies a value (copy="…") or the text of an element (from="#id") to the clipboard. -->
+<button th:fragment="copy(from)" class="copy-btn" type="button" th:attr="data-copy-from=${from}, data-done=#{common.copied}"
+        th:title="#{common.copy}" th:aria-label="#{common.copy}"><svg class="ico" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#copy'"></use></svg></button>
+<button th:fragment="copyValue(value)" class="copy-btn" type="button" th:attr="data-copy=${value}, data-done=#{common.copied}"
+        th:title="#{common.copy} + ' : ' + ${value}" th:aria-label="#{common.copy} + ' : ' + ${value}"><svg class="ico" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#copy'"></use></svg></button>
+</body>
+</html>

@@ -10,7 +10,7 @@
                   th:text="#{simulation.single(${singleTarget}, ${outcome})}">…</span>
         </div>
         <th:block th:if="${impact != null}" th:with="i=${impact}">
-            <div class="grid kpis" style="margin-bottom:12px">
+            <div class="grid kpis mb-s">
                 <div class="card kpi block"><div class="label" th:text="#{simulation.newlyBlocked}">Would become blocked</div>
                     <div class="value" th:text="${#lists.size(i.newlyBlocked)}">0</div>
                     <div class="hint" th:text="#{simulation.requests(${@fmt.number(i.blockedRequests())})}">0</div></div>
@@ -23,7 +23,7 @@
             </div>
             <div class="flash warning" th:if="${i.truncated}" th:text="#{simulation.truncated}">Too many versions match: only the most requested ones were replayed.</div>
             <div class="flash warning" th:each="e : ${i.errors}" th:text="${e}">err</div>
-            <table style="margin-bottom:12px">
+            <table class="mb-s">
                 <thead><tr><th th:text="#{simulation.rule}">Rule</th><th class="num" th:text="#{common.versions}">Versions</th><th class="num" th:text="#{common.requests}">Requests</th></tr></thead>
                 <tbody>
                 <tr th:each="r : ${i.perRule}">
@@ -44,7 +44,7 @@
     </th:block>
 </th:block>
 
-<div th:fragment="changes(title, list)" style="margin-bottom:12px">
+<div class="mb-s" th:fragment="changes(title, list)">
     <th:block th:if="${!list.isEmpty()}">
         <h3 th:text="${title}">…</h3>
         <table>

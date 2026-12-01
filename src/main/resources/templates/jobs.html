@@ -10,11 +10,11 @@
             <p class="lead" th:text="#{jobs.lead}">Vulnerability ingestion (full at night, incremental OSV every hour) and GitOps sync.</p>
         </div>
         <div class="btn-row">
-            <form method="post" th:action="@{/jobs/vulnerability-sync}" style="margin:0" th:data-confirm="#{jobs.vulnSync.confirm}">
+            <form class="inline" method="post" th:action="@{/jobs/vulnerability-sync}" th:data-confirm="#{jobs.vulnSync.confirm}">
                 <button class="btn" type="submit" th:disabled="${!isOperator}"
                         th:title="${isOperator} ? '' : #{common.operatorOnly}" th:text="'▶ ' + #{nav.vulnerabilities}">▶ Vulnerabilities</button>
             </form>
-            <form method="post" th:action="@{/jobs/gitops-sync}" style="margin:0">
+            <form class="inline" method="post" th:action="@{/jobs/gitops-sync}">
                 <button class="btn secondary" type="submit" th:disabled="${!isOperator}"
                         th:title="${isOperator} ? '' : #{common.operatorOnly}">▶ GitOps</button>
             </form>
@@ -23,29 +23,6 @@
     <div class="flash warning" th:if="${syncStatusError != null}" th:text="#{jobs.statusUnavailable(${syncStatusError})}">err</div>
 
     <div class="card flush">
-        <h2>Jobs <span class="small muted" th:if="${syncStatus != null}" th:text="#{jobs.nextFullSync(${syncStatus.nextSyncTime})}">…</span></h2>
-        <div class="table-wrap">
-            <table>
-                <thead><tr><th>Job</th><th th:text="#{common.status}">Status</th><th th:text="#{jobs.lastStart}">Last start</th><th th:text="#{common.duration}">Duration</th><th class="num" th:text="#{jobs.items}">Items</th><th th:text="#{jobs.next}">Next</th><th th:text="#{jobs.lock}">Lock</th></tr></thead>
-                <tbody>
-                <tr th:each="j : ${jobs}" th:with="st=${j.effectiveStatus()}">
-                    <td><a th:href="@{/jobs(job=${j.jobId})}" th:text="${j.jobId}">job</a></td>
-                    <td><span class="badge" th:classappend="${st == 'SUCCESS'} ? 'allow' : (${st == 'FAILED' or st == 'ORPHANED'} ? 'block' : (${st == 'RUNNING'} ? 'info' : 'muted'))"
-                              th:text="${st}" th:title="${j.errorMessage}">SUCCESS</span>
-                        <div class="small" style="color:var(--block)" th:if="${j.errorMessage != null and st == 'FAILED'}" th:text="${@fmt.truncate(j.errorMessage, 140)}">err</div></td>
-                    <td class="small nowrap" th:text="${@fmt.ago(j.lastStartTime)}">…</td>
-                    <td class="small nowrap" th:text="${@fmt.millis(j.durationMs)}">…</td>
-                    <td class="num"><span th:text="${@fmt.number(j.itemsProcessed)}">0</span><span class="muted small" th:if="${j.itemsTotal != null}" th:text="' / ' + ${@fmt.number(j.itemsTotal)}"></span></td>
-                    <td class="small nowrap" th:text="${@fmt.ago(j.nextRunTime)}">…</td>
-                    <td class="small"><span th:if="${j.lockName != null}" class="badge" th:classappend="${j.lockHeld} ? 'info' : 'outline'"
-                                            th:text="${j.lockHeld} ? #{common.held} : #{common.free}" th:title="${j.lockName}">free</span></td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="card flush" style="margin-top:16px">
         <h2 th:text="#{jobs.locks}">ShedLock locks</h2>
         <div class="table-wrap">
             <table>
@@ -63,13 +40,36 @@
         </div>
     </div>
 
-    <div class="card flush" style="margin-top:16px">
-        <div class="card-head"><h2><th:block th:text="#{jobs.history}">Run history</th:block> <span th:if="${job != null}" th:text="'· ' + ${job}">…</span></h2>
-            <a class="small" th:if="${job != null}" th:href="@{/jobs}" th:text="#{jobs.allJobs}">All jobs</a></div>
-        <p class="small muted" style="margin:0 16px 12px" th:text="#{jobs.historyLimit}">Only the latest 100 runs are shown.</p>
+    <div class="card flush mt">
+        <h2><th:block th:text="#{jobs.jobs}">Jobs</th:block> <span class="small muted" th:if="${syncStatus != null}" th:text="#{jobs.nextFullSync(${syncStatus.nextSyncTime})}">…</span></h2>
         <div class="table-wrap">
             <table>
-                <thead><tr><th th:text="#{jobs.start}">Start</th><th>Job</th><th>Type</th><th th:text="#{common.status}">Status</th><th th:text="#{common.duration}">Duration</th>
+                <thead><tr><th th:text="#{jobs.job}">Job</th><th th:text="#{common.status}">Status</th><th th:text="#{jobs.lastStart}">Last start</th><th th:text="#{common.duration}">Duration</th><th class="num" th:text="#{jobs.items}">Items</th><th th:text="#{jobs.next}">Next</th><th th:text="#{jobs.lock}">Lock</th></tr></thead>
+                <tbody>
+                <tr th:each="j : ${jobs}" th:with="st=${j.effectiveStatus()}">
+                    <td><a th:href="@{/jobs(job=${j.jobId})}" th:text="${j.jobId}">job</a></td>
+                    <td><span class="badge" th:classappend="${st == 'SUCCESS'} ? 'allow' : (${st == 'FAILED' or st == 'ORPHANED'} ? 'block' : (${st == 'RUNNING'} ? 'info' : 'muted'))"
+                              th:text="${st}" th:title="${j.errorMessage}">SUCCESS</span>
+                        <div class="small text-block" th:if="${j.errorMessage != null and st == 'FAILED'}" th:text="${@fmt.truncate(j.errorMessage, 140)}">err</div></td>
+                    <td class="small nowrap" th:text="${@fmt.ago(j.lastStartTime)}">…</td>
+                    <td class="small nowrap" th:text="${@fmt.millis(j.durationMs)}">…</td>
+                    <td class="num"><span th:text="${@fmt.number(j.itemsProcessed)}">0</span><span class="muted small" th:if="${j.itemsTotal != null}" th:text="' / ' + ${@fmt.number(j.itemsTotal)}"></span></td>
+                    <td class="small nowrap" th:text="${@fmt.ago(j.nextRunTime)}">…</td>
+                    <td class="small"><span th:if="${j.lockName != null}" class="badge" th:classappend="${j.lockHeld} ? 'info' : 'outline'"
+                                            th:text="${j.lockHeld} ? #{common.held} : #{common.free}" th:title="${j.lockName}">free</span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card flush mt">
+        <div class="card-head"><h2><th:block th:text="#{jobs.history}">Run history</th:block> <span th:if="${job != null}" th:text="'· ' + ${job}">…</span></h2>
+            <a class="small" th:if="${job != null}" th:href="@{/jobs}" th:text="#{jobs.allJobs}">All jobs</a></div>
+        <p class="small muted card-foot" th:text="#{jobs.historyLimit}">Only the latest 100 runs are shown.</p>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th th:text="#{jobs.start}">Start</th><th th:text="#{jobs.job}">Job</th><th th:text="#{jobs.type}">Type</th><th th:text="#{common.status}">Status</th><th th:text="#{common.duration}">Duration</th>
                     <th class="num" th:text="#{jobs.discovered}">Discovered</th><th class="num" th:text="#{jobs.created}">New</th><th class="num" th:text="#{jobs.updated}">Updated</th><th class="num" th:text="#{jobs.skipped}">Skipped</th><th class="num" th:text="#{jobs.failed}">Failed</th></tr></thead>
                 <tbody>
                 <tr th:each="r : ${runs}">
@@ -83,9 +83,11 @@
                     <td class="num" th:text="${@fmt.number(r.created)}">0</td>
                     <td class="num" th:text="${@fmt.number(r.updated)}">0</td>
                     <td class="num" th:text="${@fmt.number(r.skipped)}">0</td>
-                    <td class="num" th:classappend="${r.failed > 0} ? 'badge block'" th:text="${@fmt.number(r.failed)}">0</td>
+                    <td class="num"><span th:if="${r.failed > 0}" class="badge block" th:text="${@fmt.number(r.failed)}">1</span>
+                        <span th:if="${r.failed <= 0}" th:text="${@fmt.number(r.failed)}">0</span></td>
                 </tr>
-                <tr th:if="${runs.isEmpty()}"><td colspan="10" class="empty" th:text="#{jobs.noRuns}">No runs recorded.</td></tr>
+                <tr th:if="${runs.isEmpty() and !noHistory}"><td colspan="10" class="empty" th:text="#{jobs.noRuns}">No runs recorded.</td></tr>
+                <tr th:if="${noHistory}"><td colspan="10" class="empty" th:text="#{jobs.noHistory(${job})}">The proxy keeps no run history for this job.</td></tr>
                 </tbody>
             </table>
         </div>

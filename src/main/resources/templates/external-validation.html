@@ -15,17 +15,20 @@
 
     <div class="grid three">
         <div class="card" th:each="s : ${services}">
-            <div class="card-head"><h2 th:text="${s.name}">service</h2><span class="badge outline" th:text="${s.modes}">ASYNC</span></div>
+            <div class="card-head"><h2 th:text="${s.name}">service</h2>
+                <span><span class="badge outline" th:text="${s.modes}">ASYNC</span>
+                    <span class="badge" th:if="${s.state != null}" th:classappend="${s.state == 'active'} ? 'allow' : 'muted'"
+                          th:text="#{'ev.state.' + ${s.state}}" th:title="#{'ev.state.' + ${s.state} + '.help'}">active</span></span></div>
             <dl class="props">
                 <dt th:text="#{ev.cached}">Cached</dt>
-                <dd><span th:each="e : ${s.cacheByStatus}" class="badge" style="margin-right:4px"
+                <dd><span th:each="e : ${s.cacheByStatus}" class="badge mr-xs"
                           th:classappend="${e.key == 'PENDING'} ? 'retry' : (${e.key == 'ALLOWED'} ? 'allow' : 'muted')"
                           th:text="${e.key} + ' ' + ${e.value}">PENDING 1</span>
                     <span th:if="${s.cacheByStatus.isEmpty()}" class="muted">—</span></dd>
                 <dt th:text="#{ev.blockedVerdicts}">BLOCKED verdicts</dt><dd th:text="${@fmt.number(s.blockedVerdicts)}">0</dd>
                 <dt th:text="#{ev.calls}">Calls (since startup)</dt>
-                <dd><span th:each="e : ${s.calls}" class="badge" style="margin-right:4px"
-                          th:classappend="${e.key == 'ERROR' or e.key == 'TRIGGER_ERROR'} ? 'block' : (${e.key == 'BLOCKED'} ? 'block' : 'info')"
+                <dd><span th:each="e : ${s.calls}" class="badge mr-xs"
+                          th:classappend="${e.key == 'ERROR' or e.key == 'TRIGGER_ERROR' or e.key == 'UNKNOWN_VERDICT' or e.key == 'BLOCKED'} ? 'block' : (${e.key == 'ALLOWED'} ? 'allow' : 'info')"
                           th:text="${e.key} + ' ' + ${e.value}">ALLOWED 3</span>
                     <span th:if="${s.calls.isEmpty()}" class="muted" th:text="${metricsAvailable} ? '—' : #{ev.prometheusUnavailable}">—</span></dd>
             </dl>
@@ -33,7 +36,7 @@
         <div class="card" th:if="${services.isEmpty()}"><div class="empty" th:text="#{ev.noServices}">No external validation service seen.</div></div>
     </div>
 
-    <div class="grid two" style="margin-top:16px">
+    <div class="grid two mt">
         <div class="card flush">
             <h2 th:text="#{ev.queue}">Queue (PENDING)</h2>
             <div class="table-wrap">
@@ -60,7 +63,7 @@
             <form class="filters" method="post" th:action="@{/external-validation/evict}" th:data-confirm="#{ev.evict.confirm}">
                 <div class="field"><label for="x-eco" th:text="#{common.ecosystem}">Ecosystem</label>
                     <select id="x-eco" name="eco"><option th:each="e : ${ecosystems}" th:value="${e}" th:text="${@fmt.ecosystemLabel(e)}">npm</option></select></div>
-                <div class="field" style="flex:1"><label for="x-name" th:text="#{common.package}">Package</label><input id="x-name" type="text" name="name" required></div>
+                <div class="field grow"><label for="x-name" th:text="#{common.package}">Package</label><input id="x-name" type="text" name="name" required data-suggest="#x-eco" autocomplete="off"></div>
                 <div class="field"><label for="x-ver" th:text="#{common.version}">Version</label><input id="x-ver" type="text" name="version" size="10" required></div>
                 <button class="btn danger" type="submit" th:disabled="${!isOperator}"
                         th:title="${isOperator} ? '' : #{common.operatorOnly}" th:text="#{common.evict}">Evict</button>
@@ -68,7 +71,7 @@
         </div>
     </div>
 
-    <div class="card flush" style="margin-top:16px">
+    <div class="card flush mt">
         <h2><th:block th:text="#{ev.rejected}">Rejected callbacks</th:block> (<span th:text="${#lists.size(rejected)}">0</span>)</h2>
         <div class="table-wrap">
             <table>
@@ -87,7 +90,7 @@
         </div>
     </div>
 
-    <div class="card flush" style="margin-top:16px">
+    <div class="card flush mt">
         <div class="card-head">
             <h2 th:text="#{ev.permanent}">Permanent BLOCKED verdicts</h2>
             <form class="filters" method="get" th:action="@{/external-validation}">
@@ -99,15 +102,18 @@
             <table>
                 <thead><tr><th th:text="#{common.service}">Service</th><th th:text="#{common.package}">Package</th><th th:text="#{common.version}">Version</th><th th:text="#{common.reason}">Reason</th><th th:text="#{common.since}">Since</th><th></th></tr></thead>
                 <tbody>
-                <tr th:each="v : ${verdicts}">
-                    <td th:text="${v.service}">svc</td>
+                <tr th:each="v : ${verdicts}" th:with="vs=${serviceStates[v.service]}"
+                    th:classappend="${vs != null and vs != 'active'} ? 'muted'">
+                    <td><span th:text="${v.service}">svc</span>
+                        <span class="badge muted" th:if="${vs != null and vs != 'active'}"
+                              th:text="#{ev.ignoredVerdict}" th:title="#{'ev.state.' + ${vs} + '.help'}">ignored</span></td>
                     <td class="wrap-anywhere"><span class="eco" th:text="${v.ecosystem}">npm</span>
                         <a th:href="@{/packages/view(eco=${v.ecosystem}, name=${v.packageName}, version=${v.version})}" th:text="${v.packageName}">pkg</a></td>
                     <td class="mono" th:text="${v.version}">1</td>
                     <td class="small" th:text="${v.reason}">…</td>
                     <td class="small nowrap" th:text="${@fmt.ago(v.createdAt)}">…</td>
                     <td>
-                        <form method="post" th:action="@{/external-validation/evict}" style="margin:0" th:data-confirm="#{ev.revoke.confirm}">
+                        <form class="inline" method="post" th:action="@{/external-validation/evict}" th:data-confirm="#{ev.revoke.confirm}">
                             <input type="hidden" name="eco" th:value="${v.ecosystem}">
                             <input type="hidden" name="name" th:value="${v.packageName}">
                             <input type="hidden" name="version" th:value="${v.version}">

@@ -28,14 +28,14 @@
                     </tbody>
                 </table>
             </div>
-            <p class="small muted" style="padding:0 18px 12px" th:text="#{config.alwaysOn}">Always on: GitOps policies first, malware always blocked whatever the threshold.</p>
+            <p class="small muted card-foot" th:text="#{config.alwaysOn}">Always on: GitOps policies first, malware always blocked whatever the threshold.</p>
         </div>
 
-        <div class="card flush" style="margin-top:16px" th:if="${!config.validators.isEmpty()}">
+        <div class="card flush mt" th:if="${!config.validators.isEmpty()}">
             <h2 th:text="#{config.validators}">External validators</h2>
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th th:text="#{common.service}">Service</th><th th:text="#{config.enabled}">Enabled</th><th>Mode</th><th>Fail-open</th><th th:text="#{config.blocking}">Blocking</th><th class="num">Timeout (s)</th><th class="num" th:text="#{config.await}">Verdict wait (s)</th></tr></thead>
+                    <thead><tr><th th:text="#{common.service}">Service</th><th th:text="#{config.enabled}">Enabled</th><th th:text="#{config.mode}">Mode</th><th th:text="#{config.failOpen}">Fail-open</th><th th:text="#{config.blocking}">Blocking</th><th class="num" th:text="#{config.timeout}">Timeout (s)</th><th class="num" th:text="#{config.await}">Verdict wait (s)</th></tr></thead>
                     <tbody>
                     <tr th:each="v : ${config.validators}">
                         <td><b th:text="${v.name}">svc</b></td>
@@ -51,7 +51,7 @@
             </div>
         </div>
 
-        <div class="grid two" style="margin-top:16px">
+        <div class="grid two mt">
             <div class="card" th:each="s : ${config.sections}">
                 <h2><span class="split-mark"></span><span th:text="${s.name}">section</span></h2>
                 <div class="config-row" th:each="p : ${s.properties}">
