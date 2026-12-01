@@ -46,6 +46,42 @@ class ConfigViewServiceTest {
     }
 
     @Test
+    void followsTheProxyRulesForSeverityAndDeprecation() {
+        ConfigViewService.ConfigView view = ConfigViewService.fromProperties(Map.ofEntries(
+                Map.entry("quarantine.enabled", "true"),
+                Map.entry("quarantine.fail-open", "false"),
+                Map.entry("quarantine.default-min-age-days", "7"),
+                Map.entry("quarantine.ecosystems.maven.enabled", "false"),
+                Map.entry("quarantine.ecosystems.maven.min-age-days", "5"),
+                Map.entry("severity-threshold.enabled", "true"),
+                Map.entry("severity-threshold.default-max-allowed-severity", "CRITICAL"),
+                Map.entry("severity-threshold.default-max-allowed-cvss", "7.0"),
+                Map.entry("severity-threshold.ecosystems.npm.max-allowed-severity", "HIGH"),
+                Map.entry("severity-threshold.ecosystems.npm.max-allowed-cvss", "9.0"),
+                Map.entry("severity-threshold.unknown-severity-action", "BLOCK"),
+                Map.entry("deprecation.enabled", "true"),
+                Map.entry("deprecation.ecosystems.npm", "true")));
+
+        assertThat(view.ecosystems()).extracting(ConfigViewService.EcosystemPolicy::ecosystem,
+                        ConfigViewService.EcosystemPolicy::quarantine, ConfigViewService.EcosystemPolicy::severity,
+                        ConfigViewService.EcosystemPolicy::deprecation)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("npm", "7 day(s) minimum (fail-closed)",
+                                "max allowed HIGH / CVSS 9.0 · unscored advisory: blocked", "blocked"),
+                        // No entry of its own : default threshold ; deprecation only checked when listed as true.
+                        org.assertj.core.groups.Tuple.tuple("pypi", "7 day(s) minimum (fail-closed)",
+                                "max allowed CRITICAL / CVSS 7.0 · unscored advisory: blocked", "not checked for pypi"),
+                        org.assertj.core.groups.Tuple.tuple("maven", "disabled for maven",
+                                "max allowed CRITICAL / CVSS 7.0 · unscored advisory: blocked", "not checked for maven"));
+    }
+
+    @Test
+    void aDisabledSeverityThresholdOnlyBlocksMalware() {
+        assertThat(ConfigViewService.fromProperties(Map.of("severity-threshold.enabled", "false")).ecosystems())
+                .allSatisfy(e -> assertThat(e.severity()).isEqualTo("threshold disabled: only malware is blocked"));
+    }
+
+    @Test
     void anEmptyAnswerIsUnavailable() {
         assertThat(ConfigViewService.fromProperties(Map.of()).available()).isFalse();
     }
