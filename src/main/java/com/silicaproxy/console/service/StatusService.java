@@ -53,6 +53,7 @@ public class StatusService {
     private final Clock clock;
 
     private volatile @Nullable SystemStatus cached;
+    private volatile @Nullable Instant unreachableSince;
 
     public StatusService(ProxyApiClient api, ProxyAdminClient admin, PrometheusScraper prometheus) {
         this.api = api;
@@ -70,6 +71,7 @@ public class StatusService {
      * @param lastGitOpsSync  end of the latest successful GitOps sync
      * @param caDaysRemaining days before the MITM CA expires, null when unknown
      * @param suspendedHosts  upstream hosts currently suspended because they throttle, null when unknown
+     * @param unreachableSince first failed health check of the current outage, null when the API answers
      */
     public record SystemStatus(
             String status,
@@ -80,7 +82,8 @@ public class StatusService {
             @Nullable Long caDaysRemaining,
             @Nullable Integer suspendedHosts,
             List<Alert> alerts,
-            Instant computedAt) {
+            Instant computedAt,
+            @Nullable Instant unreachableSince) {
 
         public SystemStatus {
             alerts = List.copyOf(alerts);
@@ -175,7 +178,14 @@ public class StatusService {
         }
 
         String status = health == null ? "UNREACHABLE" : health.status();
-        return new SystemStatus(status, health, healthError, lastVuln, lastGitOps, caDays, suspended, alerts, now);
+        Instant since = unreachableSince;
+        if (health == null && since == null) {
+            since = now;
+        } else if (health != null) {
+            since = null;
+        }
+        unreachableSince = since;
+        return new SystemStatus(status, health, healthError, lastVuln, lastGitOps, caDays, suspended, alerts, now, since);
     }
 
     private List<JobRow> safeJobs() {

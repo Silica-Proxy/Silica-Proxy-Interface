@@ -74,6 +74,47 @@ public class DecisionsController {
                              @Nullable String client) {
     }
 
+    /**
+     * A filter in use, shown as a chip above the table ; {@code removeQuery} is the query string without it.
+     */
+    public record ActiveFilter(String label, String value, String removeQuery) {
+    }
+
+    List<ActiveFilter> activeFilters(FilterForm f) {
+        List<ActiveFilter> chips = new java.util.ArrayList<>();
+        if (f.from() != null && !f.from().isBlank() || f.to() != null && !f.to().isBlank()) {
+            String value = (f.from() == null || f.from().isBlank() ? "…" : f.from().replace('T', ' '))
+                    + " → " + (f.to() == null || f.to().isBlank() ? "…" : f.to().replace('T', ' '));
+            chips.add(new ActiveFilter(I18n.t("common.period"), value, queryString(
+                    new FilterForm("24h", null, null, f.verdict(), f.source(), f.eco(), f.pkg(), f.version(), f.client()))));
+        }
+        if (f.verdict() != null) {
+            chips.add(new ActiveFilter(I18n.t("common.verdict"), "RETRY".equals(f.verdict()) ? "429" : f.verdict(), queryString(
+                    new FilterForm(f.range(), f.from(), f.to(), null, f.source(), f.eco(), f.pkg(), f.version(), f.client()))));
+        }
+        if (f.source() != null) {
+            chips.add(new ActiveFilter(I18n.t("common.step"), sources.label(f.source()), queryString(
+                    new FilterForm(f.range(), f.from(), f.to(), f.verdict(), null, f.eco(), f.pkg(), f.version(), f.client()))));
+        }
+        if (f.eco() != null) {
+            chips.add(new ActiveFilter(I18n.t("common.ecosystem"), f.eco(), queryString(
+                    new FilterForm(f.range(), f.from(), f.to(), f.verdict(), f.source(), null, f.pkg(), f.version(), f.client()))));
+        }
+        if (f.pkg() != null) {
+            chips.add(new ActiveFilter(I18n.t("common.package"), f.pkg(), queryString(
+                    new FilterForm(f.range(), f.from(), f.to(), f.verdict(), f.source(), f.eco(), null, f.version(), f.client()))));
+        }
+        if (f.version() != null) {
+            chips.add(new ActiveFilter(I18n.t("common.version"), f.version(), queryString(
+                    new FilterForm(f.range(), f.from(), f.to(), f.verdict(), f.source(), f.eco(), f.pkg(), null, f.client()))));
+        }
+        if (f.client() != null) {
+            chips.add(new ActiveFilter(I18n.t("common.client"), f.client(), queryString(
+                    new FilterForm(f.range(), f.from(), f.to(), f.verdict(), f.source(), f.eco(), f.pkg(), f.version(), null))));
+        }
+        return chips;
+    }
+
     @GetMapping("/decisions")
     @SuppressWarnings("checkstyle:ParameterNumber")
     public String list(@RequestParam(defaultValue = "24h") String range,
@@ -103,6 +144,9 @@ public class DecisionsController {
         model.addAttribute("ranges", TimeRange.values());
         model.addAttribute("allSources", sources.ordered());
         model.addAttribute("query", queryString(form));
+        model.addAttribute("activeFilters", activeFilters(form));
+        model.addAttribute("customPeriod", form.from() != null && !form.from().isBlank() || form.to() != null && !form.to().isBlank());
+        model.addAttribute("moreFilters", form.source() != null || form.version() != null || form.client() != null);
         model.addAttribute("live", live != null);
         model.addAttribute("liveStart", Cursors.of(Instant.now(), 0));
         if (htmx != null && before != null) {

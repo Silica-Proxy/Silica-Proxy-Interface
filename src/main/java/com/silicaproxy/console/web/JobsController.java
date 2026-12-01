@@ -45,8 +45,13 @@ public class JobsController {
 
     @GetMapping("/jobs")
     public String overview(@RequestParam(required = false) @Nullable String job, Model model) {
-        model.addAttribute("jobs", admin.jobs());
-        model.addAttribute("runs", admin.runs(job == null || job.isBlank() ? null : job, 100));
+        var jobs = admin.jobs();
+        var runs = admin.runs(job == null || job.isBlank() ? null : job, 100);
+        model.addAttribute("jobs", jobs);
+        model.addAttribute("runs", runs);
+        // A job that ran but has no history : the proxy only records runs for some jobs (gitops-sync keeps none).
+        model.addAttribute("noHistory", job != null && runs.isEmpty()
+                && jobs.stream().anyMatch(j -> j.jobId().equals(job) && j.lastStartTime() != null));
         model.addAttribute("locks", admin.locks());
         model.addAttribute("job", job);
         try {

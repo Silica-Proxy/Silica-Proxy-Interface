@@ -6,17 +6,18 @@
     <title th:replace="${title}">SilicaProxy Console</title>
     <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
     <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+    <meta name="context-path" th:content="@{/}">
     <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
     <link rel="stylesheet" th:href="@{/css/console.css}">
     <script th:src="@{/js/console.js}"></script>
     <script defer th:src="@{/webjars/htmx.org/dist/htmx.min.js}"></script>
     <script defer th:src="@{/webjars/chart.js/dist/chart.umd.min.js}"></script>
 </head>
-<body hx-boost="false">
+<body hx-boost="false" th:attr="data-alerts=${status != null} ? ${#lists.size(status.alerts)} : 0">
 <div class="shell">
     <header class="topbar">
         <button class="link menu-toggle" type="button" onclick="toggleMenu()" aria-controls="sidebar"
-                th:title="#{layout.menu.toggle}" th:aria-label="#{layout.menu.toggle}">☰</button>
+                th:title="#{layout.menu.toggle}" th:aria-label="#{layout.menu.toggle}"><svg class="ico" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#menu'"></use></svg></button>
         <a class="brand" th:href="@{/}" th:aria-label="#{nav.dashboard}">
             <img th:src="@{/img/logo.svg}" alt="SilicaProxy">
             <span class="tag">Console</span>
@@ -29,16 +30,22 @@
             <span class="status-item"><th:block th:text="#{nav.vulnerabilities}">Vulnerabilities</th:block> <b th:text="${@fmt.ago(status.lastVulnSync)}">—</b></span>
             <span class="status-item">GitOps <b th:text="${@fmt.ago(status.lastGitOpsSync)}">—</b></span>
             <span class="status-item" th:if="${status.caDaysRemaining != null}">CA <b th:text="#{status.caDays(${status.caDaysRemaining})}">—</b></span>
-            <a class="status-item" th:if="${!status.alerts.isEmpty()}" th:href="@{/#alerts}" style="text-decoration:none">
+            <a class="status-item plain" th:if="${!status.alerts.isEmpty()}" th:href="@{/#alerts}">
                 <span class="alert-pill" th:classappend="${#lists.contains(status.alerts.![level], 'danger')} ? '' : 'warning'"
                       th:text="#{status.alerts(${#lists.size(status.alerts)})}">2 alerts</span>
             </a>
         </div>
+        <form class="global-search" role="search" method="get" th:action="@{/search}">
+            <svg class="ico" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#search'"></use></svg>
+            <input type="search" name="q" id="global-search" autocomplete="off" required
+                   th:placeholder="#{search.placeholder}" th:aria-label="#{search.label}">
+            <kbd aria-hidden="true">/</kbd>
+        </form>
         <div class="user" th:if="${currentUser != null}">
-            <button class="link" type="button" onclick="toggleTheme()" th:title="#{layout.theme.title}" th:aria-label="#{layout.theme.toggle}">◐</button>
+            <button class="link" type="button" onclick="toggleTheme()" th:title="#{layout.theme.title}" th:aria-label="#{layout.theme.toggle}"><svg class="ico" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#theme'"></use></svg></button>
             <span th:text="${currentUser}">user</span>
             <span class="role" th:text="${isOperator} ? #{role.operator} : #{role.viewer}">Viewer</span>
-            <form th:action="@{/logout}" method="post" style="margin:0">
+            <form class="inline" th:action="@{/logout}" method="post">
                 <button class="link" type="submit" th:text="#{layout.logout}">Log out</button>
             </form>
         </div>
@@ -46,16 +53,16 @@
 
     <aside class="sidebar" id="sidebar">
         <nav th:with="p=${currentPath ?: ''}">
-            <a th:href="@{/}" th:classappend="${p == '/'} ? 'active'" th:title="#{nav.dashboard}"><span class="icon" aria-hidden="true">◆</span><span class="label" th:text="#{nav.dashboard}">Dashboard</span></a>
-            <a th:href="@{/decisions}" th:classappend="${#strings.startsWith(p, '/decisions')} ? 'active'" th:title="#{nav.decisions}"><span class="icon" aria-hidden="true">☰</span><span class="label" th:text="#{nav.decisions}">Decisions</span></a>
-            <a th:href="@{/packages}" th:classappend="${#strings.startsWith(p, '/packages')} ? 'active'" th:title="#{nav.packages}"><span class="icon" aria-hidden="true">⬢</span><span class="label" th:text="#{nav.packages}">Packages</span></a>
-            <a th:href="@{/policies}" th:classappend="${#strings.startsWith(p, '/policies')} ? 'active'" th:title="#{nav.policies}"><span class="icon" aria-hidden="true">§</span><span class="label" th:text="#{nav.policies}">Policies</span></a>
-            <a th:href="@{/vulnerabilities}" th:classappend="${#strings.startsWith(p, '/vulnerabilities')} ? 'active'" th:title="#{nav.vulnerabilities}"><span class="icon" aria-hidden="true">⚠</span><span class="label" th:text="#{nav.vulnerabilities}">Vulnerabilities</span></a>
-            <a th:href="@{/external-validation}" th:classappend="${#strings.startsWith(p, '/external-validation')} ? 'active'" th:title="#{nav.externalValidation}"><span class="icon" aria-hidden="true">⇄</span><span class="label" th:text="#{nav.externalValidation}">External validation</span></a>
-            <a th:href="@{/caches}" th:classappend="${#strings.startsWith(p, '/caches')} ? 'active'" th:title="#{nav.caches}"><span class="icon" aria-hidden="true">◫</span><span class="label" th:text="#{nav.caches}">Caches</span></a>
-            <a th:href="@{/jobs}" th:classappend="${#strings.startsWith(p, '/jobs')} ? 'active'" th:title="#{nav.jobs}"><span class="icon" aria-hidden="true">↻</span><span class="label" th:text="#{nav.jobs}">Syncs &amp; jobs</span></a>
-            <a th:href="@{/configuration}" th:classappend="${#strings.startsWith(p, '/configuration')} ? 'active'" th:title="#{nav.configuration}"><span class="icon" aria-hidden="true">⚙</span><span class="label" th:text="#{nav.configuration}">Configuration</span></a>
-            <a th:href="@{/system}" th:classappend="${#strings.startsWith(p, '/system')} ? 'active'" th:title="#{nav.system}"><span class="icon" aria-hidden="true">✚</span><span class="label" th:text="#{nav.system}">System</span></a>
+            <a th:href="@{/}" th:classappend="${p == '/'} ? 'active'" th:title="#{nav.dashboard}"><svg class="icon" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#dashboard'"></use></svg><span class="label" th:text="#{nav.dashboard}">Dashboard</span></a>
+            <a th:href="@{/decisions}" th:classappend="${#strings.startsWith(p, '/decisions')} ? 'active'" th:title="#{nav.decisions}"><svg class="icon" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#decisions'"></use></svg><span class="label" th:text="#{nav.decisions}">Decisions</span></a>
+            <a th:href="@{/packages}" th:classappend="${#strings.startsWith(p, '/packages')} ? 'active'" th:title="#{nav.packages}"><svg class="icon" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#packages'"></use></svg><span class="label" th:text="#{nav.packages}">Packages</span></a>
+            <a th:href="@{/policies}" th:classappend="${#strings.startsWith(p, '/policies')} ? 'active'" th:title="#{nav.policies}"><svg class="icon" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#policies'"></use></svg><span class="label" th:text="#{nav.policies}">Policies</span></a>
+            <a th:href="@{/vulnerabilities}" th:classappend="${#strings.startsWith(p, '/vulnerabilities')} ? 'active'" th:title="#{nav.vulnerabilities}"><svg class="icon" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#vulnerabilities'"></use></svg><span class="label" th:text="#{nav.vulnerabilities}">Vulnerabilities</span></a>
+            <a th:href="@{/external-validation}" th:classappend="${#strings.startsWith(p, '/external-validation')} ? 'active'" th:title="#{nav.externalValidation}"><svg class="icon" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#external'"></use></svg><span class="label" th:text="#{nav.externalValidation}">External validation</span></a>
+            <a th:href="@{/caches}" th:classappend="${#strings.startsWith(p, '/caches')} ? 'active'" th:title="#{nav.caches}"><svg class="icon" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#caches'"></use></svg><span class="label" th:text="#{nav.caches}">Caches</span></a>
+            <a th:href="@{/jobs}" th:classappend="${#strings.startsWith(p, '/jobs')} ? 'active'" th:title="#{nav.jobs}"><svg class="icon" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#jobs'"></use></svg><span class="label" th:text="#{nav.jobs}">Syncs &amp; jobs</span></a>
+            <a th:href="@{/configuration}" th:classappend="${#strings.startsWith(p, '/configuration')} ? 'active'" th:title="#{nav.configuration}"><svg class="icon" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#configuration'"></use></svg><span class="label" th:text="#{nav.configuration}">Configuration</span></a>
+            <a th:href="@{/system}" th:classappend="${#strings.startsWith(p, '/system')} ? 'active'" th:title="#{nav.system}"><svg class="icon" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#system'"></use></svg><span class="label" th:text="#{nav.system}">System</span></a>
         </nav>
         <div th:if="${ecosystems != null}">
             <div class="section-label" th:text="#{common.ecosystem}">Ecosystem</div>
@@ -67,18 +74,49 @@
         </div>
         <div class="footer">
             <span class="split-mark"></span>Artifact Firewall Proxy
-            <div th:if="${grafanaUrl != null and !#strings.isEmpty(grafanaUrl)}" style="margin-top:8px">
-                <a th:href="${grafanaUrl}" target="_blank" rel="noopener" style="color:var(--mist)">Grafana ↗</a>
+            <div class="mt-s" th:if="${grafanaUrl != null and !#strings.isEmpty(grafanaUrl)}">
+                <a class="grafana-link" th:href="${grafanaUrl}" target="_blank" rel="noopener">Grafana ↗</a>
             </div>
         </div>
     </aside>
 
     <main>
-        <div class="flash success" th:if="${flashSuccess != null}" th:text="${flashSuccess}" role="status">OK</div>
-        <div class="flash error" th:if="${flashError != null}" th:text="${flashError}" role="alert">Error</div>
+        <div class="outage" role="alert" th:if="${status != null and status.status == 'UNREACHABLE'}">
+            <div>
+                <b th:text="${status.unreachableSince != null} ? #{outage.since(${@fmt.since(status.unreachableSince)})} : #{error.proxyUnreachable}">Proxy unreachable</b>
+                <span th:text="#{outage.help}">The pages below may be empty or incomplete.</span>
+                <div class="small" th:if="${status.healthError != null}" th:text="${@fmt.truncate(status.healthError, 200)}">Connection refused</div>
+            </div>
+            <a class="btn small" th:href="@{/status/refresh(back=${currentUri})}" th:text="#{outage.retry}">Retry</a>
+        </div>
+        <div class="eco-scope" th:if="${globalEcosystem != null}">
+            <span th:text="#{layout.ecoScope}">Pages filtered on the ecosystem</span>
+            <b th:text="${@fmt.ecosystemLabel(globalEcosystem)}">npm</b>
+            <a th:href="@{/prefs/ecosystem(back=${currentUri})}" th:title="#{layout.ecoScope.clear}" th:aria-label="#{layout.ecoScope.clear}">✕</a>
+        </div>
+        <div class="flash success" th:if="${flashSuccess != null}" role="status" data-autohide>
+            <span th:text="${flashSuccess}">OK</span>
+            <button class="flash-close" type="button" onclick="this.parentElement.remove()" th:aria-label="#{common.close}">✕</button>
+        </div>
+        <div class="flash error" th:if="${flashError != null}" role="alert">
+            <span th:text="${flashError}">Error</span>
+            <button class="flash-close" type="button" onclick="this.parentElement.remove()" th:aria-label="#{common.close}">✕</button>
+        </div>
         <div th:replace="${content}">content</div>
     </main>
 </div>
+<div class="menu-backdrop" onclick="toggleMenu()"></div>
 <div id="drawer"></div>
+<dialog id="confirm-dialog" class="confirm-dialog">
+    <form method="dialog">
+        <h2 th:text="#{confirm.title}">Confirm</h2>
+        <p class="confirm-message">…</p>
+        <p class="confirm-target mono"></p>
+        <div class="btn-row">
+            <button class="btn danger" value="ok" th:text="#{confirm.ok}">Confirm</button>
+            <button class="btn secondary" value="cancel" autofocus th:text="#{confirm.cancel}">Cancel</button>
+        </div>
+    </form>
+</dialog>
 </body>
 </html>

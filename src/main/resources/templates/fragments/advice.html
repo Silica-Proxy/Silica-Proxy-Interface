@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- "What to do" about a version the proxy did not let through. -->
+<section th:fragment="advice(pkg)" class="advice" th:if="${!pkg.advice.isEmpty()}" th:aria-label="#{advice.title}">
+    <h3 th:text="#{advice.title}">What to do?</h3>
+    <ul>
+        <li th:each="a : ${pkg.advice}" th:class="${'tone-' + a.tone}">
+            <span th:text="${a.text}">Will be allowed on …</span>
+            <a th:if="${a.link != null}" class="advice-link" th:href="@{${a.link}}" th:text="${a.linkLabel} + ' →'">Link →</a>
+            <span class="chips" th:if="${!a.versions.isEmpty()}">
+                <a class="chip mono" th:each="v : ${a.versions}"
+                   th:href="@{/packages/view(eco=${pkg.ecosystem}, name=${pkg.packageName}, version=${v})}" th:text="${v}">1.0.0</a>
+            </span>
+        </li>
+    </ul>
+</section>
+<!-- Nothing to say (or the proxy could not be read) : replaces the placeholder with nothing. -->
+<th:block th:fragment="none"></th:block>
+</body>
+</html>

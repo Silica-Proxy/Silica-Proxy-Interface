@@ -120,35 +120,37 @@ public class ConfigViewService {
     }
 
     private static List<EcosystemPolicy> ecosystemPolicies(Map<String, String> v) {
+        ProxyRules rules = new ProxyRules(v);
         List<EcosystemPolicy> result = new ArrayList<>();
         for (String eco : ECOSYSTEMS) {
+            Integer minDays = rules.quarantineMinAgeDays(eco);
             String quarantine;
-            if (!"true".equals(v.get("quarantine.enabled"))) {
-                quarantine = I18n.t("config.quarantine.disabled");
-            } else if ("false".equals(v.get("quarantine.ecosystems." + eco + ".enabled"))) {
-                quarantine = I18n.t("config.quarantine.disabledFor", eco);
+            if (minDays != null && minDays == 0) {
+                quarantine = "true".equals(v.get("quarantine.enabled"))
+                        ? I18n.t("config.quarantine.disabledFor", eco) : I18n.t("config.quarantine.disabled");
             } else {
-                String days = v.getOrDefault("quarantine.ecosystems." + eco + ".min-age-days", v.get("quarantine.default-min-age-days"));
-                quarantine = days == null ? I18n.t("config.quarantine.enabled") : I18n.t("config.quarantine.minDays", days);
-                if ("true".equals(v.get("quarantine.fail-open"))) {
-                    quarantine += " (fail-open)";
+                quarantine = minDays == null ? I18n.t("config.quarantine.enabled") : I18n.t("config.quarantine.minDays", minDays);
+                if (v.containsKey("quarantine.fail-open")) {
+                    // What happens when the registry cannot date the version.
+                    quarantine += rules.quarantineFailOpen() ? " (fail-open)" : " (fail-closed)";
                 }
             }
+            ProxyRules.Threshold threshold = rules.threshold(eco, List.of());
             String severity;
-            if (!"true".equals(v.get("severity-threshold.enabled"))) {
+            if (threshold == null) {
+                severity = "?";
+            } else if (!threshold.enabled()) {
                 severity = I18n.t("config.severity.disabled");
             } else {
-                String level = v.getOrDefault("severity-threshold.ecosystems." + eco + ".max-allowed-severity",
-                        v.getOrDefault("severity-threshold.default-max-allowed-severity", "?"));
-                String cvss = v.getOrDefault("severity-threshold.ecosystems." + eco + ".max-allowed-cvss",
-                        v.getOrDefault("severity-threshold.default-max-allowed-cvss", "?"));
-                severity = I18n.t("config.severity.max", level, cvss);
+                severity = I18n.t("config.severity.max", threshold.maxSeverity(), String.valueOf(threshold.maxCvss()))
+                        + " · " + I18n.t(threshold.blockUnknown() ? "config.severity.unknownBlocked" : "config.severity.unknownAllowed");
             }
             String deprecation;
             if (!"true".equals(v.get("deprecation.enabled"))) {
                 deprecation = I18n.t("config.deprecation.unchecked");
             } else {
-                deprecation = "false".equals(v.get("deprecation.ecosystems." + eco)) ? I18n.t("config.deprecation.uncheckedFor", eco) : I18n.t("config.deprecation.blocked");
+                deprecation = Boolean.TRUE.equals(rules.deprecationChecked(eco))
+                        ? I18n.t("config.deprecation.blocked") : I18n.t("config.deprecation.uncheckedFor", eco);
             }
             result.add(new EcosystemPolicy(eco, quarantine, severity, deprecation));
         }

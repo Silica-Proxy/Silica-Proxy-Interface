@@ -769,4 +769,24 @@ class PackagePageTest extends ProxyPageTestSupport {
         PROXY.stubFor(WireMock.get(urlPathEqualTo("/api/admin/config")).willReturn(okJson("""
                 {"properties":%s}""".formatted(properties))));
     }
+
+    @Test
+    void aVersionTheProxyDidNotLetThroughSaysWhatToDo() throws Exception {
+        org.jsoup.nodes.Document page = render(get("/packages/view").param("eco", "npm").param("name", "left-pad").param("version", "1.3.0"), "fr");
+
+        org.jsoup.nodes.Element advice = page.selectFirst("section.advice");
+        org.assertj.core.api.Assertions.assertThat(advice).isNotNull();
+        org.assertj.core.api.Assertions.assertThat(advice.selectFirst("h3").text()).isEqualTo("Que faire ?");
+        org.assertj.core.api.Assertions.assertThat(advice.select("li")).isNotEmpty();
+    }
+
+    @Test
+    void theDecisionDetailsLoadTheAdviceSeparately() throws Exception {
+        String html = mvc.perform(get("/packages/advice").param("eco", "npm").param("name", "left-pad").param("version", "1.3.0")
+                        .header("HX-Request", "true")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("viewer").roles("VIEWER")))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+        org.assertj.core.api.Assertions.assertThat(html).contains("class=\"advice\"").doesNotContain("<html");
+    }
 }

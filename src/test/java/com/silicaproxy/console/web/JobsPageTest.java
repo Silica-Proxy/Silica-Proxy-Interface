@@ -109,4 +109,21 @@ class JobsPageTest extends ProxyPageTestSupport {
     private static Element historyCard(Document page) {
         return page.select("#page .card").last();
     }
+
+    @Test
+    void failedItemsOfARunAreABadgeInsideTheCellNotABadgeCell() throws Exception {
+        Document page = render(get("/jobs"), "en");
+
+        assertThat(page.select("td.badge")).isEmpty();
+        assertThat(historyCard(page).select("td.num span.badge.block").eachText()).contains("1");
+    }
+
+    @Test
+    void aJobThatRanWithoutHistorySaysTheProxyKeepsNone() throws Exception {
+        PROXY.stubFor(WireMock.get(urlPathEqualTo("/api/admin/sync/runs")).willReturn(okJson("[]")));
+
+        Document page = render(get("/jobs").param("job", "gitops-sync"), "fr");
+
+        assertThat(historyCard(page).text()).contains("Le proxy ne garde pas d’historique d’exécution pour « gitops-sync »");
+    }
 }

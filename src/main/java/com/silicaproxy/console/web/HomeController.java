@@ -18,7 +18,9 @@ package com.silicaproxy.console.web;
 
 import com.silicaproxy.console.config.I18n;
 import com.silicaproxy.console.client.AdminDtos.Bucket;
+import com.silicaproxy.console.client.ProxyApiException;
 import com.silicaproxy.console.service.DashboardService;
+import com.silicaproxy.console.service.StatusService;
 import com.silicaproxy.console.service.DashboardService.Dashboard;
 import com.silicaproxy.console.service.TimeRange;
 import jakarta.servlet.http.HttpSession;
@@ -44,9 +46,11 @@ public class HomeController {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final DashboardService dashboardService;
+    private final StatusService statusService;
 
-    public HomeController(DashboardService dashboardService) {
+    public HomeController(DashboardService dashboardService, StatusService statusService) {
         this.dashboardService = dashboardService;
+        this.statusService = statusService;
     }
 
     @GetMapping("/login")
@@ -54,15 +58,31 @@ public class HomeController {
         return "login";
     }
 
+    /**
+     * The dashboard page : its header right away, the figures loaded by {@link #dashboardBody} so a slow proxy
+     * does not leave the page blank.
+     */
     @GetMapping("/")
-    public String dashboard(@RequestParam(defaultValue = "24h") String range, HttpSession session, Model model) {
-        TimeRange timeRange = TimeRange.parse(range, TimeRange.H24);
+    public String dashboard(@RequestParam(defaultValue = "24h") String range, Model model) {
         model.addAttribute("ranges", TimeRange.values());
-        Dashboard dashboard = dashboardService.build(timeRange, Ecosystems.selected(session));
-        model.addAttribute("range", timeRange);
-        model.addAttribute("dashboard", dashboard);
-        model.addAttribute("chartJson", chartJson(dashboard));
+        model.addAttribute("range", TimeRange.parse(range, TimeRange.H24));
         return "dashboard";
+    }
+
+    @GetMapping("/dashboard/body")
+    public String dashboardBody(@RequestParam(defaultValue = "24h") String range, HttpSession session, Model model) {
+        TimeRange timeRange = TimeRange.parse(range, TimeRange.H24);
+        model.addAttribute("range", timeRange);
+        model.addAttribute("status", statusService.current());
+        try {
+            Dashboard dashboard = dashboardService.build(timeRange, Ecosystems.selected(session));
+            model.addAttribute("dashboard", dashboard);
+            model.addAttribute("chartJson", chartJson(dashboard));
+        } catch (ProxyApiException e) {
+            model.addAttribute("errorMessage", e.getMessage());
+            return "fragments/dashboard-body :: error";
+        }
+        return "fragments/dashboard-body :: body";
     }
 
     @GetMapping("/prefs/ecosystem")

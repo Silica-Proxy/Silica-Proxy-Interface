@@ -22,6 +22,14 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
+import org.jspecify.annotations.Nullable;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -66,19 +74,58 @@ public final class PolicyYamlParser {
             if (pkg.isBlank()) {
                 throw new IllegalArgumentException(I18n.t("yaml.error.package", index));
             }
-            String version = text(rule, "version");
+            // Same requirements as the proxy's GitOps sync : a rule it would skip must not simulate.
             String action = text(rule, "action").toUpperCase(Locale.ROOT);
             if (!"ALLOW".equals(action) && !"BLOCK".equals(action)) {
                 throw new IllegalArgumentException(I18n.t("yaml.error.action", index));
             }
+            String version = text(rule, "version");
+            if (version.isBlank()) {
+                throw new IllegalArgumentException(I18n.t("yaml.error.version", index));
+            }
             String reason = text(rule, "reason");
-            result.add(new SimulationPolicyInput(pkg, version.isBlank() ? "*" : version, action,
-                    reason.isBlank() ? null : reason));
+            if (reason.isBlank()) {
+                throw new IllegalArgumentException(I18n.t("yaml.error.reason", index));
+            }
+            String expires = text(rule, "expires");
+            if (!expires.isBlank()) {
+                Instant expiresAt = parseExpiry(expires);
+                if (expiresAt == null && "ALLOW".equals(action)) {
+                    throw new IllegalArgumentException(I18n.t("yaml.error.expiresUnreadable", index, expires));
+                }
+                if (expiresAt != null && !expiresAt.isAfter(Instant.now())) {
+                    throw new IllegalArgumentException(I18n.t("yaml.error.expired", index, expires));
+                }
+            }
+            result.add(new SimulationPolicyInput(pkg, version, action, reason));
         }
         if (result.isEmpty()) {
             throw new IllegalArgumentException(I18n.t("yaml.error.emptyList"));
         }
         return result;
+    }
+
+    /**
+     * End date as the proxy reads it ({@code GitOpsSyncService.parseExpiry}) : a date is valid through the end of that
+     * day (UTC), a date-time without offset is UTC ; {@code null} when unreadable.
+     */
+    static @Nullable Instant parseExpiry(String raw) {
+        String value = raw.strip();
+        try {
+            return LocalDate.parse(value).plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        } catch (DateTimeParseException notADate) {
+            // Not a date alone : try a date-time below.
+        }
+        try {
+            return OffsetDateTime.parse(value).toInstant();
+        } catch (DateTimeParseException notAnOffsetDateTime) {
+            // No offset : try a local date-time below.
+        }
+        try {
+            return LocalDateTime.parse(value).toInstant(ZoneOffset.UTC);
+        } catch (DateTimeParseException unreadable) {
+            return null;
+        }
     }
 
     private static String text(JsonNode node, String field) {

@@ -13,12 +13,12 @@
     <div class="grid three">
         <div class="card" th:each="c : ${stats}">
             <div class="card-head"><h2 th:text="${c.label}">cache</h2><code class="small muted" th:text="${c.table}">t</code></div>
-            <div style="font-size:24px;font-weight:650" th:text="${@fmt.number(c.total)}">0</div>
+            <div class="big-number" th:text="${@fmt.number(c.total)}">0</div>
             <div class="small muted" th:text="${c.expired != null} ? #{caches.expiredPending(${@fmt.number(c.expired)})} : #{caches.noExpiry}">…</div>
             <p class="small muted" th:text="${c.description}">desc</p>
         </div>
     </div>
-    <div class="grid two" style="margin-top:16px">
+    <div class="grid two mt">
         <div class="card flush">
             <h2 th:text="#{caches.bySource}">API cache by source</h2>
             <div class="table-wrap">
@@ -42,7 +42,7 @@
                 <input type="search" name="q" th:value="${q}" th:placeholder="#{common.packagePlaceholder}" required th:aria-label="#{common.package}">
                 <button class="btn" type="submit" th:text="#{common.search}">Search</button>
             </form>
-            <table th:if="${entries != null}" style="margin-top:12px">
+            <table class="mt-m" th:if="${entries != null}">
                 <thead><tr><th th:text="#{common.package}">Package</th><th th:text="#{common.verdict}">Verdict</th><th th:text="#{common.source}">Source</th><th th:text="#{common.expires}">Expires</th><th></th></tr></thead>
                 <tbody>
                 <tr th:each="e : ${entries}">
@@ -52,7 +52,8 @@
                     <td class="small" th:text="${e.source}">OSV</td>
                     <td class="small nowrap" th:text="${@fmt.ago(e.expiresAt)}">…</td>
                     <td>
-                        <form method="post" th:action="@{/external-validation/evict}" style="margin:0" th:data-confirm="#{caches.evict.confirm}">
+                        <span th:if="${!e.secure}" class="small muted" th:title="#{caches.evict.blockKept}">—</span>
+                        <form class="inline" th:if="${e.secure}" method="post" th:action="@{/external-validation/evict}" th:data-confirm="#{caches.evict.confirm}">
                             <input type="hidden" name="eco" th:value="${e.ecosystem}">
                             <input type="hidden" name="name" th:value="${e.packageName}">
                             <input type="hidden" name="version" th:value="${e.version}">

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="body" id="dashboard-body" th:with="d=${dashboard}, t=${dashboard.totals}">
+    <div class="grid kpis">
+        <div class="card kpi">
+            <div class="label" th:text="#{dashboard.requests} + ' · ' + ${@fmt.range(range)}">Requests</div>
+            <div class="value" th:text="${@fmt.number(t.total)}">0</div>
+            <div class="hint"><span th:text="${@fmt.number(t.allowed)}">0</span> <th:block th:text="#{dashboard.allowed}">allowed</th:block></div>
+        </div>
+        <a class="card kpi block plain" th:href="@{/decisions(range=${range.label()}, verdict='BLOCK')}">
+            <div class="label" th:text="#{dashboard.blocked}">Blocked</div>
+            <div class="value" th:text="${@fmt.number(t.blocked)}">0</div>
+            <div class="hint" th:text="#{dashboard.ofRequests(${@fmt.percent(t.blockedPercent())})}">0%</div>
+        </a>
+        <a class="card kpi retry plain" th:href="@{/decisions(range=${range.label()}, verdict='RETRY')}">
+            <div class="label" th:text="#{dashboard.retry}">429 · retry later</div>
+            <div class="value" th:text="${@fmt.number(t.retryLater)}">0</div>
+            <div class="hint" th:text="#{dashboard.retry.hint}">validation pending, upstream throttled</div>
+            <div class="hint" th:if="${d.retryOutcome != null and t.retryLater > 0}">
+                <span th:text="#{dashboard.retry.validated(${@fmt.number(d.retryOutcome.validated)})}">0 validated</span>
+                <th:block th:if="${d.retryOutcome.refused > 0}"> · <span th:text="#{dashboard.retry.refused(${@fmt.number(d.retryOutcome.refused)})}">0 refused</span></th:block>
+                <th:block th:if="${d.retryOutcome.timedOut > 0}"> · <span th:text="#{dashboard.retry.timedOut(${@fmt.number(d.retryOutcome.timedOut)})}">0 timeouts</span></th:block>
+                <th:block th:if="${d.retryOutcome.unanswered > 0}"> · <span th:text="#{dashboard.retry.unanswered(${@fmt.number(d.retryOutcome.unanswered)})}">0 unanswered</span></th:block>
+                <th:block th:if="${d.retryOutcome.throttled > 0}"> · <span th:text="#{dashboard.retry.throttled(${@fmt.number(d.retryOutcome.throttled)})}">0 throttled</span></th:block>
+                <th:block th:if="${d.retryOutcome.truncated}"> · <span th:text="#{dashboard.retry.sample(${d.retryOutcome.SAMPLE})}">sample</span></th:block>
+            </div>
+        </a>
+        <div class="card kpi">
+            <div class="label" th:text="#{dashboard.latency}">Decision latency</div>
+            <div class="value" th:text="${@fmt.decimal(t.p95Ms, 0)} + ' ms'">0 ms</div>
+            <div class="hint"><th:block th:text="#{dashboard.latency.hint}">p95 (audit) · average</th:block> <span th:text="${@fmt.decimal(t.avgMs, 1)}">0</span> ms
+                <span th:if="${d.securityP95Ms != null}"> · <th:block th:text="#{dashboard.latency.overhead}">p95 overhead</th:block> <span th:text="${@fmt.decimal(d.securityP95Ms, 0)}">0</span> ms</span></div>
+        </div>
+        <a class="card kpi plain" th:href="@{/external-validation}">
+            <div class="label" th:text="#{dashboard.pending}">Pending validations</div>
+            <div class="value" th:text="${@fmt.number(d.pendingValidations)}">0</div>
+            <div class="hint" th:if="${d.awaitInProgress != null}" th:text="#{dashboard.pending.held(${d.awaitInProgress})}">0 request(s) held right now</div>
+            <div class="hint" th:if="${d.awaitInProgress == null}" th:text="#{dashboard.pending.async}">asynchronous analyses</div>
+            <div class="hint" th:text="#{dashboard.pending.answered(${@fmt.number(d.answeredValidations)})}">0 already answered</div>
+        </a>
+    </div>
+
+    <div class="grid two mt">
+        <div class="card">
+            <div class="card-head"><h2 th:text="#{dashboard.verdictsOverTime}">Verdicts over time</h2></div>
+            <div class="chart-box" th:if="${!d.series.isEmpty()}">
+                <canvas th:attr="data-chart=${chartJson}" th:aria-label="#{dashboard.verdictsOverTime}" role="img"></canvas>
+            </div>
+            <div class="empty" th:if="${d.series.isEmpty()}" th:text="#{dashboard.noDecisions}">No decisions in this period.</div>
+        </div>
+        <div class="card">
+            <div class="card-head"><h2 th:text="#{dashboard.blocksByStep}">Blocks by step</h2></div>
+            <div class="bars" th:if="${!d.blocksBySource.isEmpty()}">
+                <a class="bar-row plain" th:each="c : ${d.blocksBySource}"
+                   th:href="@{/decisions(range=${range.label()}, source=${c.key})}">
+                    <span><span class="badge" th:classappend="${@sources.tone(c.key)}" th:text="${@sources.label(c.key)}">Quarantine</span></span>
+                    <span class="bar-track"><span class="bar-fill" th:classappend="${@sources.tone(c.key)}"
+                          th:style="'width:' + ${c.count * 100 / d.maxBlocksBySource()} + '%'"></span></span>
+                    <span class="num" th:text="${@fmt.number(c.count)}">0</span>
+                </a>
+            </div>
+            <div class="empty" th:if="${d.blocksBySource.isEmpty()}" th:text="#{dashboard.noBlocks}">No blocks in this period.</div>
+        </div>
+    </div>
+
+    <div class="grid three mt">
+        <div class="card flush">
+            <h2 th:text="#{dashboard.topPackages}">Most blocked packages</h2>
+            <div class="table-wrap">
+                <table>
+                    <tbody>
+                    <tr th:each="c : ${d.topPackages}">
+                        <td><span class="eco" th:text="${c.detail}">npm</span></td>
+                        <td class="wrap-anywhere"><a th:href="@{/packages/view(eco=${c.detail}, name=${c.key})}" th:text="${c.key}">lodash</a></td>
+                        <td class="num"><a th:href="@{/decisions(range=${range.label()}, verdict='BLOCK', eco=${c.detail}, pkg='=' + ${c.key})}"
+                                           th:text="${@fmt.number(c.count)}">0</a></td>
+                    </tr>
+                    <tr th:if="${d.topPackages.isEmpty()}"><td class="empty" th:text="#{common.none}">None.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card flush">
+            <h2 th:text="#{dashboard.topClients}">Most blocked clients</h2>
+            <div class="table-wrap">
+                <table>
+                    <tbody>
+                    <tr th:each="c : ${d.topClients}">
+                        <td class="wrap-anywhere"><a th:href="@{/decisions(range=${range.label()}, verdict='BLOCK', client=${c.key})}" th:text="${c.key}">ci</a>
+                            <div class="small muted" th:if="${c.detail != c.key and !#strings.isEmpty(c.detail)}" th:text="${c.detail}">ip</div></td>
+                        <td class="num" th:text="${@fmt.number(c.count)}">0</td>
+                    </tr>
+                    <tr th:if="${d.topClients.isEmpty()}"><td class="empty" th:text="#{common.none}">None.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card" id="alerts">
+            <div class="card-head"><h2 th:text="#{dashboard.alerts}">Alerts</h2></div>
+            <ul class="alerts" th:if="${!status.alerts.isEmpty()}">
+                <li th:each="a : ${status.alerts}">
+                    <span class="badge" th:classappend="${a.level == 'danger'} ? 'block' : 'retry'"
+                          th:text="${a.level == 'danger'} ? #{alert.level.danger} : #{alert.level.warning}">!</span>
+                    <a class="plain" th:href="@{${a.link}}" th:text="${a.message()}">message</a>
+                </li>
+            </ul>
+            <div class="empty" th:if="${status.alerts.isEmpty()}" th:text="#{dashboard.noAlerts}">✓ Nothing to report.</div>
+        </div>
+    </div>
+</div>
+
+<div th:fragment="error" id="dashboard-body" class="flash error" role="alert">
+    <span><b th:text="#{error.proxyUnreachable}">Proxy unreachable</b> — <span th:text="${errorMessage}">message</span></span>
+    <a class="btn small secondary" th:href="@{/(range=${range.label()})}" th:text="#{outage.retry}">Retry</a>
+</div>
+</body>
+</html>

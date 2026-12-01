@@ -98,6 +98,7 @@ class ConsolePagesTest {
 
     @Test
     void dashboardShowsKpisAlertsAndStatusBar() throws Exception {
+        // The page shows its header and the status bar right away, then loads its figures.
         mvc.perform(get("/").with(user("viewer").roles("VIEWER")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(allOf(
@@ -105,6 +106,10 @@ class ConsolePagesTest {
                         containsString("Dashboard"),
                         containsString("DEGRADED"),
                         containsString("287 d"),
+                        containsString("hx-get=\"/dashboard/body?range=24h\""))));
+        mvc.perform(get("/dashboard/body").header("HX-Request", "true").with(user("viewer").roles("VIEWER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
                         containsString("left-pad"),
                         containsString("ci-runner"),
                         containsString("Quarantine"),
@@ -120,7 +125,11 @@ class ConsolePagesTest {
                 .andExpect(content().string(allOf(
                         containsString("<html lang=\"fr\">"),
                         containsString("Tableau de bord"),
-                        containsString("287 j"),
+                        containsString("287 j"))));
+        mvc.perform(get("/dashboard/body").header("Accept-Language", "fr-FR,fr;q=0.9,en;q=0.8").header("HX-Request", "true")
+                        .with(user("viewer").roles("VIEWER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
                         containsString("Quarantaine"),
                         containsString("hôte(s) amont suspendu(s)"),
                         containsString("Synchro « osv-npm » en échec"),

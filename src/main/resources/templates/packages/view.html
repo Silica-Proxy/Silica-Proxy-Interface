@@ -2,15 +2,16 @@
 <html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::#page})}">
 <head><title th:text="#{decision.packagePage} + ' · SilicaProxy Console'">Package page · SilicaProxy Console</title></head>
 <body>
-<div id="page" th:with="p=${pkg}">
+<div id="page" th:with="p=${pkg}" th:attr="data-recent-eco=${p.ecosystem}, data-recent-name=${p.packageName}">
     <div class="page-head">
         <div>
             <div class="subtitle"><a th:href="@{/packages(eco=${p.ecosystem})}" th:text="${@fmt.ecosystemLabel(p.ecosystem)}">npm</a> › <th:block th:text="#{packages.crumb}">package</th:block></div>
             <h1 class="wrap-anywhere"><span th:text="${p.packageName}">lodash</span>
-                <span class="muted" th:if="${p.version != null}" th:text="'@' + ${p.version}">@1.0.0</span></h1>
+                <span class="muted" th:if="${p.version != null}" th:text="'@' + ${p.version}">@1.0.0</span>
+                <button th:replace="~{fragments/badges :: copyValue(value=${p.packageName} + (${p.version != null} ? '@' + ${p.version} : ''))}"></button></h1>
         </div>
         <div class="btn-row" th:if="${p.version != null}">
-            <form method="post" th:action="@{/packages/revalidate}" style="margin:0"
+            <form class="inline" method="post" th:action="@{/packages/revalidate}"
                   th:data-confirm="#{packages.revalidate.confirm}">
                 <input type="hidden" name="eco" th:value="${p.ecosystem}">
                 <input type="hidden" name="name" th:value="${p.packageName}">
@@ -24,18 +25,19 @@
 
     <div class="flash warning" th:each="e : ${p.errors}" th:text="${e}">err</div>
 
-    <div class="card" style="margin-bottom:16px" th:if="${!p.versionsSeen.isEmpty()}">
+    <div class="card mb" th:if="${!p.versionsSeen.isEmpty()}">
         <div class="card-head"><h2 th:text="#{packages.versionsSeen(${p.historyDays})}">Requested versions (last 31 days)</h2></div>
         <div class="chips">
             <a class="chip" th:each="v : ${p.versionsSeen}" th:classappend="${v.version == p.version} ? 'selected'"
                th:href="@{/packages/view(eco=${p.ecosystem}, name=${p.packageName}, version=${v.version})}"
                th:title="#{packages.chip.title(${v.hits}, ${@fmt.ago(v.lastSeen)})}">
                 <span class="mono" th:text="${v.version}">1.0.0</span>
-                <span class="badge" th:classappend="${v.retryLater()} ? 'retry' : (${v.lastVerdict == 'ALLOW'} ? 'allow' : 'block')"
-                      th:text="${v.retryLater()} ? '429' : ${v.lastVerdict}">ALLOW</span>
+                <span th:replace="~{fragments/badges :: verdict(retry=${v.retryLater()}, verdict=${v.lastVerdict})}"></span>
             </a>
         </div>
     </div>
+    <div th:replace="~{fragments/advice :: advice(pkg=${p})}"></div>
+
     <div class="flash info" th:if="${p.versionsSeen.isEmpty()}" th:text="#{packages.noRequests(${p.historyDays})}">No requests for this package in the last 31 days.</div>
 
     <div class="grid two">
@@ -45,7 +47,7 @@
                  th:classappend="${p.selectedSeen.retryLater()} ? 'retry' : (${p.selectedSeen.lastVerdict == 'ALLOW'} ? 'allow' : 'block')">
                 <span th:text="${p.selectedSeen.retryLater()} ? '⏳ 429' : (${p.selectedSeen.lastVerdict == 'ALLOW'} ? '✓ ALLOW' : '⛔ BLOCK')">BLOCK</span>
                 <span class="badge" th:classappend="${@sources.tone(p.selectedSeen.lastSource)}" th:text="${@sources.label(p.selectedSeen.lastSource)}">step</span>
-                <span class="small" style="font-weight:400" th:text="#{packages.lastDecision(${@fmt.ago(p.selectedSeen.lastSeen)})}">…</span>
+                <span class="small normal" th:text="#{packages.lastDecision(${@fmt.ago(p.selectedSeen.lastSeen)})}">…</span>
             </div>
             <div th:if="${p.selectedSeen == null}" class="verdict-banner muted" th:text="#{packages.notRequested}">Version not requested recently: known inputs below</div>
             <p class="small muted" th:if="${p.selectedSeen != null and p.selectedSeen.lastReason != null}" th:text="${p.selectedSeen.lastReason}">reason</p>
@@ -56,13 +58,13 @@
                         <span class="badge" th:with="passOnly=${s.tone == 'allow' and s.afterDecisive}"
                               th:classappend="${s.tone == 'info' or s.tone == 'muted' or passOnly} ? 'na' : ${s.tone}"
                               th:text="${passOnly} ? '○' : (${s.tone == 'allow'} ? '✓' : (${s.tone == 'block' or s.tone == 'malware'} ? '✗' : (${s.tone == 'retry'} ? '⏳' : '●')))">✓</span>
-                        <a th:if="${s.link != null}" th:href="@{${s.link}}" th:text="${s.summary}" style="color:inherit">summary</a>
+                        <a class="plain" th:if="${s.link != null}" th:href="@{${s.link}}" th:text="${s.summary}">summary</a>
                         <span th:if="${s.link == null}" th:text="${s.summary}">summary</span>
                         <em th:if="${s.note != null}" th:text="${s.note}">note</em>
                     </span>
                 </li>
             </ol>
-            <p class="small muted" style="margin-top:12px" th:text="#{packages.pipeline}">Pipeline order: policy → vulnerability database → API cache → deprecation → quarantine →
+            <p class="small muted mt-m" th:text="#{packages.pipeline}">Pipeline order: policy → vulnerability database → API cache → deprecation → quarantine →
                 external validation → OSV / deps.dev. The console shows the inputs; it does not replay the decision.</p>
         </div>
 
@@ -70,13 +72,12 @@
             <h2 th:text="#{packages.knownVulns}">Known vulnerabilities</h2>
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Advisory</th><th th:text="#{common.source}">Source</th><th class="num">CVSS</th><th th:text="#{common.summary}">Summary</th></tr></thead>
+                    <thead><tr><th th:text="#{vulns.advisory}">Advisory</th><th th:text="#{common.source}">Source</th><th th:text="#{vulns.severity}">Severity</th><th th:text="#{common.summary}">Summary</th></tr></thead>
                     <tbody>
                     <tr th:each="v : ${p.search?.vulnerabilities() ?: {}}">
                         <td class="nowrap"><a th:href="@{/vulnerabilities/{id}(id=${v.id})}" th:text="${v.id}">GHSA</a></td>
                         <td class="small" th:text="${v.source}">OSV</td>
-                        <td class="num"><span class="badge" th:classappend="${v.cvssScore != null and v.cvssScore >= 7} ? 'block' : 'retry'"
-                              th:text="${v.cvssScore != null} ? ${v.cvssScore} : '?'">7.5</span></td>
+                        <td class="nowrap"><span th:replace="~{fragments/badges :: severity(score=${v.cvssScore}, malware=${#strings.startsWith(v.id, 'MAL-')})}"></span></td>
                         <td class="small" th:text="${@fmt.truncate(v.summary, 120)}">…</td>
                     </tr>
                     <tr th:if="${p.search == null or p.search.vulnerabilities().isEmpty()}"><td colspan="4" class="empty" th:text="#{common.noneFem}">None.</td></tr>
@@ -86,7 +87,7 @@
         </div>
     </div>
 
-    <div class="grid two" style="margin-top:16px">
+    <div class="grid two mt">
         <div class="card flush">
             <h2 th:text="#{packages.applicablePolicies}">Applicable policies</h2>
             <div class="table-wrap">
@@ -129,7 +130,7 @@
         </div>
     </div>
 
-    <div class="card flush" style="margin-top:16px">
+    <div class="card flush mt">
         <div class="card-head"><h2 th:text="#{packages.recentDecisions}">Latest decisions</h2>
             <a class="small" th:href="@{/decisions(range='30d', eco=${p.ecosystem}, pkg='=' + ${p.packageName})}" th:text="#{packages.fullLog}">Full log →</a></div>
         <div class="table-wrap">
@@ -143,7 +144,7 @@
         </div>
     </div>
 
-    <div class="card flush" style="margin-top:16px" th:if="${!p.published.isEmpty()}">
+    <div class="card flush mt" th:if="${!p.published.isEmpty()}">
         <h2 th:text="#{packages.publishDates}">Known publication dates</h2>
         <div class="table-wrap">
             <table>
