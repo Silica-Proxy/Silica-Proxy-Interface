@@ -25,7 +25,7 @@ import com.silicaproxy.console.client.ProxyAdminClient;
 import com.silicaproxy.console.service.DecisionSourceCatalog;
 import com.silicaproxy.console.service.TimeRange;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -129,8 +129,8 @@ public class DecisionsController {
                        @RequestParam(required = false) @Nullable String before,
                        @RequestParam(required = false) @Nullable String live,
                        @RequestHeader(value = "HX-Request", required = false) @Nullable String htmx,
-                       HttpSession session, Model model) {
-        String ecosystem = Ecosystems.resolve(eco, session);
+                       HttpServletRequest request, Model model) {
+        String ecosystem = Ecosystems.resolve(eco, request);
         FilterForm form = new FilterForm(range, from, to, blankToNull(verdict), blankToNull(source), ecosystem, blankToNull(pkg),
                 blankToNull(version), blankToNull(client));
         AuditFilter filter = toFilter(form);
@@ -168,12 +168,12 @@ public class DecisionsController {
                        @RequestParam(required = false) @Nullable String pkg,
                        @RequestParam(required = false) @Nullable String version,
                        @RequestParam(required = false) @Nullable String client,
-                       HttpSession session, Model model) {
+                       HttpServletRequest request, Model model) {
         if (!Cursors.isValid(after)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "after");
         }
         FilterForm form = new FilterForm(range, null, null, blankToNull(verdict), blankToNull(source),
-                Ecosystems.resolve(eco, session), blankToNull(pkg), blankToNull(version), blankToNull(client));
+                Ecosystems.resolve(eco, request), blankToNull(pkg), blankToNull(version), blankToNull(client));
         AuditFilter base = toFilter(form);
         // Live mode always looks up to now, whatever window the page was opened with.
         Instant now = Instant.now();
@@ -219,9 +219,9 @@ public class DecisionsController {
                        @RequestParam(required = false) @Nullable String pkg,
                        @RequestParam(required = false) @Nullable String version,
                        @RequestParam(required = false) @Nullable String client,
-                       HttpSession session, HttpServletResponse response) throws IOException {
+                       HttpServletRequest request, HttpServletResponse response) throws IOException {
         FilterForm form = new FilterForm(range, from, to, blankToNull(verdict), blankToNull(source),
-                Ecosystems.resolve(eco, session), blankToNull(pkg), blankToNull(version), blankToNull(client));
+                Ecosystems.resolve(eco, request), blankToNull(pkg), blankToNull(version), blankToNull(client));
         AuditFilter filter = toFilter(form);
         response.setContentType("text/csv; charset=UTF-8");
         response.setHeader("Content-Disposition", "attachment; filename=\"silicaproxy-decisions.csv\"");

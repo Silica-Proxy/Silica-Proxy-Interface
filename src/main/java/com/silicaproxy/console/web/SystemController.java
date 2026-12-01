@@ -20,7 +20,6 @@ import com.silicaproxy.console.client.PrometheusScraper;
 import com.silicaproxy.console.client.ProxyApiClient;
 import com.silicaproxy.console.client.ProxyApiException;
 import com.silicaproxy.console.config.ConsoleProperties;
-import com.silicaproxy.console.service.AdminActionJournal;
 import com.silicaproxy.console.service.ConfigViewService;
 import com.silicaproxy.console.service.StatusService;
 import org.springframework.http.HttpHeaders;
@@ -34,7 +33,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import java.nio.charset.StandardCharsets;
 
 /**
- * System page (health, CA, throttling, admin journal) and configuration page.
+ * System page (health, CA, throttling) and configuration page.
  */
 @Controller
 public class SystemController {
@@ -42,16 +41,14 @@ public class SystemController {
     private final StatusService statusService;
     private final PrometheusScraper prometheus;
     private final ProxyApiClient api;
-    private final AdminActionJournal journal;
     private final ConfigViewService configViewService;
     private final ConsoleProperties properties;
 
     public SystemController(StatusService statusService, PrometheusScraper prometheus, ProxyApiClient api,
-                            AdminActionJournal journal, ConfigViewService configViewService, ConsoleProperties properties) {
+                            ConfigViewService configViewService, ConsoleProperties properties) {
         this.statusService = statusService;
         this.prometheus = prometheus;
         this.api = api;
-        this.journal = journal;
         this.configViewService = configViewService;
         this.properties = properties;
     }
@@ -62,7 +59,6 @@ public class SystemController {
         model.addAttribute("system", statusService.current());
         model.addAttribute("metricsAvailable", metrics.available());
         model.addAttribute("throttled", metrics.find("silicaproxy_upstream_throttled_total"));
-        model.addAttribute("journal", journal.recent());
         model.addAttribute("proxyBaseUrl", properties.proxy().baseUrl());
         return "system";
     }

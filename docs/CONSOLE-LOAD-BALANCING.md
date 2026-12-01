@@ -4,6 +4,12 @@ La console est conçue sans état persistant (voir `CONSOLE-DESIGN.md`, « Known
 Certains éléments vivent pourtant en mémoire, dans chaque instance. Ce document les recense
 et propose des solutions pour un déploiement en plusieurs répliques derrière un load balancer.
 
+> **Statut (branche `stateless-session`)** : option B mise en place. Login dans un cookie signé
+> (`CONSOLE_AUTH`), CSRF (`CONSOLE_CSRF`), page de retour après login, messages flash (`CONSOLE_FLASH`) et
+> écosystème (`CONSOLE_ECOSYSTEM`) en cookies : la console ne crée plus de session HTTP. Le journal des
+> actions a été retiré de la page Système ; les actions restent tracées dans le logger `CONSOLE_AUDIT`.
+> Toutes les répliques doivent partager `CONSOLE_SESSION_SECRET` (32 octets minimum).
+
 ## État en mémoire aujourd'hui
 
 | Élément | Où | Impact avec un load balancer |

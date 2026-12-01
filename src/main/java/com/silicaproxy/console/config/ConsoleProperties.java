@@ -30,7 +30,8 @@ import java.util.List;
 public record ConsoleProperties(
         @DefaultValue Proxy proxy,
         @DefaultValue List<User> users,
-        @DefaultValue Audit audit
+        @DefaultValue Audit audit,
+        @DefaultValue Session session
 ) {
 
     public ConsoleProperties {
@@ -66,6 +67,15 @@ public record ConsoleProperties(
             @DefaultValue("31") int maxRangeDays,
             @DefaultValue("500") int impactMaxPackages
     ) {
+    }
+
+    /**
+     * Login and other per-user state live in signed cookies, not in an HTTP session, so that any replica can
+     * serve any request. Every replica must share the same {@code secret} (at least 32 bytes) ; without one, a
+     * random secret is drawn at startup, which suits a single instance only. {@code timeout} bounds a login :
+     * the operator logs in again after it.
+     */
+    public record Session(@Nullable String secret, @DefaultValue("8h") Duration timeout) {
     }
 
     /**

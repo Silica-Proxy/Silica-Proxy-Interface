@@ -19,7 +19,6 @@ package com.silicaproxy.console.web;
 import com.silicaproxy.console.config.ConsoleProperties;
 import com.silicaproxy.console.service.StatusService;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -43,7 +42,7 @@ public class GlobalModelAdvice {
     }
 
     @ModelAttribute
-    public void common(Model model, HttpServletRequest request, HttpSession session) {
+    public void common(Model model, HttpServletRequest request) {
         String path = request.getRequestURI();
         if (path.startsWith("/login")) {
             return;
@@ -51,7 +50,7 @@ public class GlobalModelAdvice {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         model.addAttribute("currentUser", auth == null ? "" : auth.getName());
         model.addAttribute("isOperator", hasRole(auth, "ROLE_OPERATOR"));
-        model.addAttribute("globalEcosystem", Ecosystems.selected(session));
+        model.addAttribute("globalEcosystem", Ecosystems.selected(request));
         model.addAttribute("ecosystems", Ecosystems.ALL);
         model.addAttribute("currentPath", path);
         model.addAttribute("currentUri", currentUri(request));

@@ -26,7 +26,7 @@ import com.silicaproxy.console.client.AdminDtos.StatusCount;
 import com.silicaproxy.console.client.ProxyAdminClient;
 import com.silicaproxy.console.client.ProxyApiException;
 import com.silicaproxy.console.service.ProxyRules;
-import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -85,8 +85,8 @@ public class ExternalValidationController {
     @GetMapping("/external-validation")
     public String overview(@RequestParam(required = false) @Nullable String q,
                            @RequestParam(required = false) @Nullable String eco,
-                           HttpSession session, Model model) {
-        String ecosystem = Ecosystems.resolve(eco, session);
+                           HttpServletRequest request, Model model) {
+        String ecosystem = Ecosystems.resolve(eco, request);
         List<StatusCount> counts = admin.validationStatusCounts();
         List<ServiceCount> verdictCounts = admin.blockedVerdictCounts();
         PrometheusScraper.Snapshot metrics = prometheus.current();

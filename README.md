@@ -19,7 +19,7 @@ The web administration console for [SilicaProxy](../Silica-Proxy). It is a stand
 | Caches | Cache sizes, API cache by source, search and eviction by version |
 | Syncs & jobs | Jobs, run history, ShedLock locks, manual start |
 | Configuration | Effective configuration (secrets masked), effective policy per ecosystem, validators |
-| System | Detailed health, CA certificate (download and installation), upstream throttling, action log |
+| System | Detailed health, CA certificate (download and installation), upstream throttling |
 
 The mock-ups and the plan are in [`docs/CONSOLE-DESIGN.md`](docs/CONSOLE-DESIGN.md).
 
@@ -60,6 +60,12 @@ java -jar build/libs/silica-proxy-interface-0.1.0.jar
 | `SILICAPROXY_API_KEY_ACTION` | — | ACTION key (syncs, evictions) |
 | `GRAFANA_URL` | — | Link to Grafana in the sidebar |
 | `CONSOLE_PORT` | `8090` | HTTP port of the console |
+| `CONSOLE_SESSION_SECRET` | random at startup | Secret (32 bytes or more) that signs the login and flash cookies. **Set the same value on every replica**; without it, logins do not survive a restart and are not shared behind a load balancer. |
+| `CONSOLE_SESSION_TIMEOUT` | `8h` | How long a login lasts before the operator must log in again |
+
+### Several replicas
+
+The console keeps no HTTP session. The login (a signed cookie), the CSRF token, the page to return to after login, the flash message after an action and the ecosystem filter all live in cookies, so any replica can serve any request: no sticky sessions needed. Give every replica the same `CONSOLE_SESSION_SECRET` and the same `console.users`. Operator actions are written to the `CONSOLE_AUDIT` logger: collect the logs of every replica to keep the trail.
 
 ### Accounts
 

@@ -78,7 +78,7 @@ class SearchPageTest extends ProxyPageTestSupport {
 
     @Test
     void theGlobalEcosystemFilterIsUsedForABareName() throws Exception {
-        mvc.perform(get("/search").param("q", "left-pad").sessionAttr(Ecosystems.SESSION_KEY, "npm")
+        mvc.perform(get("/search").param("q", "left-pad").cookie(new jakarta.servlet.http.Cookie(Ecosystems.COOKIE, "npm"))
                         .with(user("viewer").roles("VIEWER")))
                 .andExpect(redirectedUrl("/packages/view?eco=npm&name=left-pad"));
     }

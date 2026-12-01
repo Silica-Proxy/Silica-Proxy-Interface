@@ -24,7 +24,7 @@ import com.silicaproxy.console.client.ProxyAdminClient;
 import com.silicaproxy.console.service.PolicyImpactService;
 import com.silicaproxy.console.service.PolicyYamlParser;
 import com.silicaproxy.console.service.TimeRange;
-import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -74,8 +74,8 @@ public class PoliciesController {
                        @RequestParam(required = false) @Nullable String simPkg,
                        @RequestParam(required = false) @Nullable String simVersion,
                        @RequestParam(required = false) @Nullable String simEco,
-                       HttpSession session, Model model) {
-        String ecosystem = Ecosystems.resolve(eco, session);
+                       HttpServletRequest request, Model model) {
+        String ecosystem = Ecosystems.resolve(eco, request);
         model.addAttribute("eco", ecosystem);
         model.addAttribute("q", q);
         model.addAttribute("action", action);

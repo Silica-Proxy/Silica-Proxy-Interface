@@ -16,19 +16,24 @@
 
 package com.silicaproxy.console.web;
 
+import com.silicaproxy.console.config.Cookies;
 import com.silicaproxy.console.config.I18n;
-import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
- * Ecosystems handled by the proxy, and the global ecosystem filter kept in the HTTP session.
+ * Ecosystems handled by the proxy, and the global ecosystem filter. The filter is kept in a cookie, not in an
+ * HTTP session, so that any replica can serve any request.
  */
 public final class Ecosystems {
 
     public static final List<String> ALL = List.of("npm", "pypi", "maven");
-    static final String SESSION_KEY = "console.ecosystem";
+    static final String COOKIE = "CONSOLE_ECOSYSTEM";
+    private static final Duration REMEMBERED = Duration.ofDays(365);
 
     private Ecosystems() {
     }
@@ -44,16 +49,28 @@ public final class Ecosystems {
         return ALL.contains(lower) ? lower : null;
     }
 
-    public static @Nullable String selected(HttpSession session) {
-        return session.getAttribute(SESSION_KEY) instanceof String eco ? eco : null;
+    public static @Nullable String selected(HttpServletRequest request) {
+        return normalize(Cookies.read(request, COOKIE));
+    }
+
+    /**
+     * Sets the global filter, or clears it when {@code value} is not a known ecosystem.
+     */
+    public static void select(@Nullable String value, HttpServletRequest request, HttpServletResponse response) {
+        String eco = normalize(value);
+        if (eco == null) {
+            Cookies.clear(request, response, COOKIE);
+        } else {
+            Cookies.write(request, response, COOKIE, eco, REMEMBERED);
+        }
     }
 
     /**
      * The ecosystem asked in the request, or the global filter when the request does not say.
      */
-    public static @Nullable String resolve(@Nullable String requested, HttpSession session) {
+    public static @Nullable String resolve(@Nullable String requested, HttpServletRequest request) {
         if (requested == null) {
-            return selected(session);
+            return selected(request);
         }
         return normalize(requested);
     }
