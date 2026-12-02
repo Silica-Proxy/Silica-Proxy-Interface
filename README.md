@@ -1,6 +1,6 @@
 # SilicaProxy Console
 
-The web administration console for [SilicaProxy](../Silica-Proxy), the artifact firewall proxy for npm, PyPI and Maven. It answers three questions for the people who run the proxy:
+The web administration console for [SilicaProxy](https://github.com/Silica-Proxy/Silica-Proxy), the artifact firewall proxy for npm, PyPI and Maven. It answers three questions for the people who run the proxy:
 
 - **What is the proxy doing?** Traffic, verdicts, blocks, latency, pending validations.
 - **Why was this package blocked (or allowed)?** Every decision is explained step by step, with the advisory, rule or scanner behind it.
@@ -257,3 +257,11 @@ The CI (`.github/workflows`) runs the build, the tests, PMD and Checkstyle on ev
 ### Screenshots
 
 The images in [`docs/screenshots`](docs/screenshots) were taken at 1440 × 900 against a running proxy, logged in as an operator, in English.
+
+## Contributing and security
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, follow [SECURITY.md](SECURITY.md) and do not open a public issue.
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
