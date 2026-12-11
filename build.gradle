@@ -32,7 +32,7 @@ dependencies {
 	// Front-end assets served from the jar (no CDN)
 	implementation 'org.webjars:webjars-locator-lite:1.1.5'
 	implementation 'org.webjars.npm:htmx.org:4.0.2'
-	implementation 'org.webjars.npm:chart.js:4.6.2'
+	implementation 'org.webjars.npm:chart.js:4.6.3'
 
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testImplementation 'org.springframework.security:spring-security-test'
