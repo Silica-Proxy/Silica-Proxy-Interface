@@ -247,7 +247,7 @@ textarea.code { font-family: var(--mono); font-size: 12.5px; width: 100%; min-he
 .bars { display: flex; flex-direction: column; gap: 8px; }
 .bar-row { display: grid; grid-template-columns: 190px 1fr 64px; gap: 10px; align-items: center; font-size: 13px; }
 .bar-track { background: var(--surface-2); border-radius: 999px; height: 10px; overflow: hidden; }
-.bar-fill { height: 100%; border-radius: 999px; background: var(--gradient); }
+.bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--gradient); }
 .bar-fill.block { background: var(--block); } .bar-fill.retry { background: var(--retry); } .bar-fill.malware { background: var(--malware); }
 .bar-fill.info { background: var(--primary); } .bar-fill.allow { background: var(--allow); }
 

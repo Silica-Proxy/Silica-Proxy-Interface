@@ -41,11 +41,9 @@
              th:attr="hx-get=@{/decisions/live} + '?' + ${query} + '&after=' + ${cursor}"></div>
 <th:block th:fragment="liveRows">
         <div th:replace="~{fragments/decisions :: poller(cursor=${newestCursor})}"></div>
-        <template th:if="${!rows.isEmpty()}">
-            <tbody hx-swap-oob="afterbegin:#rows-body">
+        <hx-partial th:if="${!rows.isEmpty()}" hx-target="#rows-body" hx-swap="afterbegin">
             <th:block th:each="r : ${rows}"><tr th:replace="~{fragments/decisions :: row(r=${r}, fresh=true)}"></tr></th:block>
-            </tbody>
-        </template>
+        </hx-partial>
     </th:block>
 
     <th:block th:fragment="detail">

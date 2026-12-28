@@ -7,6 +7,8 @@
     <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
     <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
     <meta name="context-path" th:content="@{/}">
+    <!-- htmx 4 swaps error responses by default : a failed poll would insert a whole error page. -->
+    <meta name="htmx-config" content='{"noSwap": [204, 304, "4xx", "5xx"]}'>
     <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
     <link rel="stylesheet" th:href="@{/css/console.css}">
     <script th:src="@{/js/console.js}"></script>

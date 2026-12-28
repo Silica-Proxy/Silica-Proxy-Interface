@@ -83,7 +83,7 @@ public class HomeController {
             model.addAttribute("errorMessage", e.getMessage());
             return "fragments/dashboard-body :: error";
         }
-        return "fragments/dashboard-body :: body";
+        return "fragments/dashboard-body :: figures";
     }
 
     @GetMapping("/prefs/ecosystem")

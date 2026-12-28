@@ -42,11 +42,11 @@
   document.addEventListener('DOMContentLoaded', syncMenuButton);
 
   // ── CSRF token on every htmx request ────────────────────────────────────
-  document.addEventListener('htmx:configRequest', function (event) {
+  document.addEventListener('htmx:config:request', function (event) {
     const token = document.querySelector('meta[name="_csrf"]');
     const header = document.querySelector('meta[name="_csrf_header"]');
     if (token && header) {
-      event.detail.headers[header.content] = token.content;
+      event.detail.ctx.request.headers[header.content] = token.content;
     }
   });
 
@@ -89,7 +89,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () { renderCharts(document); });
-  document.addEventListener('htmx:afterSettle', function () {
+  document.addEventListener('htmx:after:swap', function () {
     renderCharts(document);
     // A link to an anchor of content loaded afterwards (/#alerts) : scroll once it is there.
     if (window.location.hash.length > 1) {
@@ -140,13 +140,15 @@
     }
   };
 
-  document.addEventListener('htmx:beforeRequest', function (event) {
-    if (event.detail.target && event.detail.target.id === 'drawer') drawerOpener = event.detail.elt;
+  document.addEventListener('htmx:before:request', function (event) {
+    const ctx = event.detail.ctx;
+    if (ctx.target && ctx.target.id === 'drawer') drawerOpener = ctx.sourceElement;
   });
 
-  document.addEventListener('htmx:afterSettle', function (event) {
-    if (!event.detail.target || event.detail.target.id !== 'drawer') return;
-    const aside = event.detail.target.querySelector('.drawer');
+  document.addEventListener('htmx:after:swap', function (event) {
+    const target = event.detail.ctx.target;
+    if (!target || target.id !== 'drawer') return;
+    const aside = target.querySelector('.drawer');
     if (!aside) return;
     history.replaceState(history.state, '', drawerUrl(aside.dataset));
     aside.focus();

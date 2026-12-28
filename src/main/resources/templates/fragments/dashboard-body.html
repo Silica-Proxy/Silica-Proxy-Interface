@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <body>
-<div th:fragment="body" id="dashboard-body" th:with="d=${dashboard}, t=${dashboard.totals}">
+<div th:fragment="figures" id="dashboard-body" th:with="d=${dashboard}, t=${dashboard.totals}">
     <div class="grid kpis">
         <div class="card kpi">
             <div class="label" th:text="#{dashboard.requests} + ' · ' + ${@fmt.range(range)}">Requests</div>

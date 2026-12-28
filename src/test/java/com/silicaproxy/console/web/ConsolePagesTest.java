@@ -181,7 +181,7 @@ class ConsolePagesTest {
                 .andExpect(content().string(allOf(containsString("left-pad"), not(containsString("<aside class=\"sidebar\"")))));
         mvc.perform(get("/decisions/live?after=1700000000000000_1").with(user("viewer").roles("VIEWER")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(allOf(containsString("live-poller"), containsString("hx-swap-oob"))));
+                .andExpect(content().string(allOf(containsString("live-poller"), containsString("<hx-partial hx-target=\"#rows-body\""))));
         mvc.perform(get("/decisions/3?ts=" + ProxyStubs.NOW).with(user("viewer").roles("VIEWER")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(allOf(containsString("Package page"), containsString("too recent"))));
