@@ -53,7 +53,8 @@
 
         <div class="grid two mt">
             <div class="card" th:each="s : ${config.sections}">
-                <h2><span class="split-mark"></span><span th:text="${s.name}">section</span></h2>
+                <h2><span class="split-mark"></span><span th:text="${s.name}">section</span>
+                    <a class="small" th:if="${s.name == 'webhooks'}" th:href="@{/webhooks}" th:text="#{webhooks.seeStatus}">Delivery status</a></h2>
                 <div class="config-row" th:each="p : ${s.properties}">
                     <span class="config-key" th:text="${#strings.substringAfter(p.key, s.name + '.') ?: p.key}">key</span>
                     <span class="config-dots"></span>

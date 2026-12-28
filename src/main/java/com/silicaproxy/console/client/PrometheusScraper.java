@@ -74,6 +74,13 @@ public class PrometheusScraper {
     }
 
     /**
+     * Forgets the last scrape : the next read asks the proxy again.
+     */
+    public void invalidate() {
+        snapshot = new Snapshot(List.of(), Instant.EPOCH, false);
+    }
+
+    /**
      * Result of one scrape.
      */
     public record Snapshot(List<PrometheusSample> samples, Instant scrapedAt, boolean available) {

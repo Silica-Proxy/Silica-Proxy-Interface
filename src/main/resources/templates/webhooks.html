@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::#page})}">
+<head><title th:text="#{nav.webhooks} + ' · SilicaProxy Console'">Webhooks · SilicaProxy Console</title></head>
+<body>
+<div id="page" th:with="w=${webhooks}, st=${webhooks.state.name()}">
+    <div class="page-head">
+        <div>
+            <div class="subtitle" th:text="#{webhooks.subtitle}">Outgoing events</div>
+            <h1 th:text="#{nav.webhooks}">Webhooks</h1>
+            <p class="lead" th:text="#{webhooks.lead}">APIs the proxy calls when it blocks a download, or when a package already downloaded turns out to be dangerous.</p>
+        </div>
+    </div>
+
+    <div class="flash warning" id="webhooks-config-unavailable" th:if="${st == 'CONFIG_UNAVAILABLE'}"
+         th:text="#{webhooks.configUnavailable(${w.configError})}">…</div>
+    <div class="flash warning" id="webhooks-metrics-unavailable" th:if="${!w.metricsAvailable and st != 'UNSUPPORTED'}"
+         th:text="#{webhooks.metricsUnavailable}">…</div>
+    <div class="flash info" id="webhooks-observing" th:if="${w.observing and st == 'READY'}" th:text="#{webhooks.observing}">…</div>
+
+    <div class="card" id="webhooks-unsupported" th:if="${st == 'UNSUPPORTED'}">
+        <div class="empty" th:text="#{webhooks.unsupported}">This proxy does not support webhooks yet.</div>
+    </div>
+
+    <th:block th:if="${st != 'UNSUPPORTED'}">
+        <div class="card flush" id="webhooks-apis">
+            <h2 th:text="#{webhooks.apis}">APIs</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>API</th><th th:text="#{webhooks.enabled}">Enabled</th><th th:text="#{webhooks.events}">Events</th>
+                        <th class="num" th:text="#{webhooks.pending}">Pending</th><th th:text="#{webhooks.oldest}">Oldest</th>
+                        <th class="num" th:text="#{webhooks.sent}">Sent</th><th class="num" th:text="#{webhooks.retried}" th:title="#{webhooks.retried.help}">Retries</th>
+                        <th class="num" th:text="#{webhooks.failed}" th:title="#{webhooks.failed.help}">Given up</th>
+                        <th class="num" th:text="#{webhooks.expired}" th:title="#{webhooks.expired.help}">Expired</th>
+                        <th class="num" th:text="#{webhooks.averageCall}">Average call</th></tr></thead>
+                    <tbody>
+                    <tr th:each="a : ${w.apis}" th:with="s=${a.settings}, d=${a.deliveries}">
+                        <td class="wrap-anywhere webhook-api"><b th:text="${a.name}">purge</b>
+                            <div class="small mono" th:if="${s != null}" th:text="${s.url ?: '—'}">https://purge.example.com/events</div>
+                            <th:block th:if="${s != null}">
+                                <div class="small muted" th:if="${s.repeat != null}"
+                                     th:text="${s.repeat.isZero()} ? #{webhooks.repeat.every} : #{webhooks.repeat(${@fmt.span(s.repeat)})}">same block sent again after 24 h</div>
+                                <div class="small muted" th:if="${s.allowInternalNetwork}" th:text="#{webhooks.internalNetwork}">internal network allowed</div>
+                                <div class="small muted" th:if="${s.includeUrlParams}" th:text="#{webhooks.urlParams}">URL parameters sent</div>
+                            </th:block></td>
+                        <td><span class="badge" th:if="${s != null}" th:classappend="${s.enabled} ? 'allow' : 'muted'"
+                                  th:text="${s.enabled} ? #{common.yes} : #{common.no}">yes</span><span class="muted" th:if="${s == null}">—</span></td>
+                        <td><th:block th:if="${s != null}"><th:block th:each="e : ${s.events}"><span class="badge outline" th:text="#{'webhooks.event.' + ${e}}"
+                                  th:title="#{'webhooks.event.' + ${e} + '.help'}">Danger blocked</span> </th:block>
+                            <span class="badge retry" th:if="${s.events.isEmpty()}" th:text="#{webhooks.noEvent}">none: never called</span></th:block>
+                            <span class="muted" th:if="${s == null}">—</span></td>
+                        <th:block th:replace="~{fragments/webhooks :: figures(${d})}"></th:block>
+                    </tr>
+                    <tr id="webhooks-removed" th:if="${w.hasRemoved()}">
+                        <td colspan="3"><b th:text="#{webhooks.removed}">Removed APIs</b>
+                            <div class="small muted" th:text="#{webhooks.removed.help}">…</div></td>
+                        <th:block th:replace="~{fragments/webhooks :: figures(${w.removed})}"></th:block>
+                    </tr>
+                    <tr th:if="${w.apis.isEmpty()}"><td colspan="10" class="empty"
+                        th:text="${st == 'NO_API'} ? #{webhooks.noApi} : #{webhooks.unknownApis}">No API configured.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-s" th:if="${!w.apis.isEmpty()}"><p class="small muted card-foot" id="webhooks-scope" th:text="#{webhooks.scope}">…</p></div>
+        </div>
+
+        <div class="grid two mt">
+            <div class="card" id="webhooks-analysis">
+                <h2 th:text="#{webhooks.analysis}">Packages already downloaded</h2>
+                <p class="small muted" th:text="#{webhooks.analysis.help}">…</p>
+                <p class="small" th:if="${!w.analysed}" th:text="#{webhooks.analysis.off}">No active API wants these events: the analysis does not run.</p>
+                <table class="compact">
+                    <thead><tr><th th:text="#{webhooks.analysis.type}">Analysis</th><th class="num" th:text="#{webhooks.analysis.success}">Completed</th>
+                        <th class="num" th:text="#{webhooks.analysis.failure}">Failed</th>
+                        <th class="num" th:text="#{webhooks.analysis.dropped}" th:title="#{webhooks.analysis.dropped.help}">Postponed</th></tr></thead>
+                    <tbody>
+                    <tr th:each="r : ${w.analyses}">
+                        <td th:text="#{'webhooks.analysis.' + ${r.type}}">Full</td>
+                        <td class="num" th:text="${@fmt.number(r.success)}">0</td>
+                        <td class="num"><span th:classappend="${r.failure != null and r.failure > 0} ? 'badge block'" th:text="${@fmt.number(r.failure)}">0</span></td>
+                        <td class="num" th:text="${@fmt.number(r.dropped)}">0</td>
+                    </tr>
+                    </tbody>
+                </table>
+                <div class="mt-m"><dl class="props">
+                    <dt th:text="#{webhooks.lateVerdicts}">Late verdicts</dt>
+                    <dd><span th:text="${@fmt.number(w.lateVerdicts)}">0</span> <span class="small muted" th:text="#{webhooks.lateVerdicts.help}">…</span></dd>
+                    <dt th:text="#{webhooks.existingCves}">Existing CVEs</dt>
+                    <dd><span th:text="${@fmt.number(w.existingCves)}">0</span> <span class="small muted" th:text="#{webhooks.existingCves.help}">…</span></dd>
+                </dl></div>
+                <p class="small muted mt-s" th:text="#{webhooks.instanceScope}">Counted by the proxy instance that answered, since its startup.</p>
+            </div>
+
+            <div class="card" id="webhooks-blocks">
+                <h2 th:text="#{webhooks.blocks}">Block events</h2>
+                <p class="small muted" th:text="#{webhooks.blocks.help}">…</p>
+                <dl class="props">
+                    <dt th:text="#{webhooks.blocks.queued}">Waiting to be stored</dt><dd th:text="${@fmt.number(w.blocksQueued)}">0</dd>
+                    <dt th:text="#{webhooks.blocks.lost}">Lost since startup</dt>
+                    <dd><span th:classappend="${w.blocksLost != null and w.blocksLost > 0} ? 'badge block'" th:text="${@fmt.number(w.blocksLost)}">0</span></dd>
+                </dl>
+                <p class="small muted mt-s" th:text="#{webhooks.instanceScope}">Counted by the proxy instance that answered, since its startup.</p>
+            </div>
+
+            <div class="card" id="webhooks-settings" th:if="${st != 'CONFIG_UNAVAILABLE'}">
+                <div class="card-head"><h2 th:text="#{webhooks.settings}">Global settings</h2>
+                    <a class="small" th:href="@{/configuration}" th:text="#{nav.configuration}">Configuration</a></div>
+                <dl class="props">
+                    <dt th:text="#{webhooks.lookback}">Downloads checked again</dt>
+                    <dd th:text="${w.lookbackDays != null} ? #{webhooks.lookback.days(${w.lookbackDays})} : '—'">90 days</dd>
+                    <dt th:text="#{webhooks.mode}">Enforcement mode</dt><dd th:text="${w.mode ?: '—'}">ENFORCE</dd>
+                </dl>
+            </div>
+        </div>
+    </th:block>
+</div>
+</body>
+</html>

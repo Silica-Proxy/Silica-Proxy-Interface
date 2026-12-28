@@ -111,7 +111,9 @@ public class ConfigViewService {
         new TreeMap<>(properties).forEach((key, value) -> {
             // The proxy masks secrets itself ("****"); anything that still looks like one is masked again here.
             boolean masked = MASKED_BY_PROXY.equals(value) || SENSITIVE.matcher(key).matches() && !value.isEmpty() && !"(empty)".equals(value);
-            Property property = new Property(key, masked ? MASK : value, masked);
+            // The query string of a webhook URL may hold a token.
+            String shown = WebhookStatusService.isEndpointUrl(key) ? WebhookStatusService.displayUrl(value) : value;
+            Property property = new Property(key, masked || shown == null ? MASK : shown, masked || shown == null);
             String section = key.contains(".") ? key.substring(0, key.indexOf('.')) : I18n.t("config.generalSection");
             grouped.computeIfAbsent(section, k -> new ArrayList<>()).add(property);
         });
