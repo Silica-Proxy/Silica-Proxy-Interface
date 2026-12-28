@@ -57,6 +57,7 @@
         <nav th:with="p=${currentPath ?: ''}">
             <a th:href="@{/}" th:classappend="${p == '/'} ? 'active'" th:title="#{nav.dashboard}"><svg class="icon" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#dashboard'"></use></svg><span class="label" th:text="#{nav.dashboard}">Dashboard</span></a>
             <a th:href="@{/decisions}" th:classappend="${#strings.startsWith(p, '/decisions')} ? 'active'" th:title="#{nav.decisions}"><svg class="icon" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#decisions'"></use></svg><span class="label" th:text="#{nav.decisions}">Decisions</span></a>
+            <a th:href="@{/observation}" th:classappend="${#strings.startsWith(p, '/observation')} ? 'active'" th:title="#{nav.observation}"><svg class="icon" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#observation'"></use></svg><span class="label" th:text="#{nav.observation}">Observation</span></a>
             <a th:href="@{/packages}" th:classappend="${#strings.startsWith(p, '/packages')} ? 'active'" th:title="#{nav.packages}"><svg class="icon" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#packages'"></use></svg><span class="label" th:text="#{nav.packages}">Packages</span></a>
             <a th:href="@{/policies}" th:classappend="${#strings.startsWith(p, '/policies')} ? 'active'" th:title="#{nav.policies}"><svg class="icon" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#policies'"></use></svg><span class="label" th:text="#{nav.policies}">Policies</span></a>
             <a th:href="@{/vulnerabilities}" th:classappend="${#strings.startsWith(p, '/vulnerabilities')} ? 'active'" th:title="#{nav.vulnerabilities}"><svg class="icon" aria-hidden="true"><use th:href="@{/img/icons.svg} + '#vulnerabilities'"></use></svg><span class="label" th:text="#{nav.vulnerabilities}">Vulnerabilities</span></a>
@@ -90,6 +91,13 @@
                 <div class="small" th:if="${status.healthError != null}" th:text="${@fmt.truncate(status.healthError, 200)}">Connection refused</div>
             </div>
             <a class="btn small" th:href="@{/status/refresh(back=${currentUri})}" th:text="#{outage.retry}">Retry</a>
+        </div>
+        <div class="observing" role="status" th:if="${status != null and status.observing()}">
+            <div>
+                <b th:text="#{observing.title}">Observation mode: the proxy does not protect</b>
+                <span th:text="#{observing.help}">Nothing is blocked, not even known malware.</span>
+            </div>
+            <a class="btn small" th:href="@{/observation}" th:text="#{observing.link}">What got through</a>
         </div>
         <div class="eco-scope" th:if="${globalEcosystem != null}">
             <span th:text="#{layout.ecoScope}">Pages filtered on the ecosystem</span>

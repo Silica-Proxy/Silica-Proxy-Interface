@@ -23,6 +23,7 @@ import com.silicaproxy.console.client.ProxyDtos.SimulationPolicyInput;
 import com.silicaproxy.console.client.ProxyAdminClient;
 import com.silicaproxy.console.service.PolicyImpactService;
 import com.silicaproxy.console.service.PolicyYamlParser;
+import com.silicaproxy.console.service.StatusService;
 import com.silicaproxy.console.service.TimeRange;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
@@ -54,13 +55,15 @@ public class PoliciesController {
     private final ProxyApiClient api;
     private final PolicyImpactService impactService;
     private final ActionRunner actions;
+    private final StatusService statusService;
 
     public PoliciesController(ProxyAdminClient admin, ProxyApiClient api, PolicyImpactService impactService,
-                              ActionRunner actions) {
+                              ActionRunner actions, StatusService statusService) {
         this.admin = admin;
         this.api = api;
         this.impactService = impactService;
         this.actions = actions;
+        this.statusService = statusService;
     }
 
     @GetMapping("/policies")
@@ -120,6 +123,7 @@ public class PoliciesController {
                 model.addAttribute("singleTarget", simPkg.strip() + "@" + simVersion.strip());
             }
             if (replay) {
+                model.addAttribute("observing", statusService.current().observing());
                 model.addAttribute("impact", impactService.impact(ecosystem, rules, TimeRange.parse(replayRange, TimeRange.D7)));
             }
             model.addAttribute("simEco", ecosystem);

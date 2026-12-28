@@ -23,6 +23,7 @@ import java.time.temporal.ChronoUnit;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -182,5 +183,47 @@ public final class ProxyStubs {
         w.stubFor(post("/api/vulnerabilities/sync/force").willReturn(aResponse().withStatus(202)
                 .withHeader("Content-Type", "application/json").withBody("{\"message\":\"Vulnerability synchronization started\"}")));
         w.stubFor(get("/api/monitoring/ca-cert").willReturn(aResponse().withStatus(200).withBody("-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n")));
+    }
+
+    /**
+     * On top of {@link #install} (which answers like a proxy without observation mode) : a proxy in observation mode, whose
+     * decisions are a malware, a quarantined version, a first download waiting for its scan and one its scan then refused.
+     */
+    public static void installObservation(WireMockServer w) {
+        w.stubFor(get(urlPathEqualTo("/api/admin/config")).willReturn(okJson("""
+                {"properties":{"enforcement.mode":"OBSERVE","quarantine.enabled":"true","quarantine.default-min-age-days":"7"}}""")));
+        w.stubFor(get(urlPathEqualTo("/api/admin/audit/summary")).willReturn(okJson("""
+                {"from":"%s","to":"%s","totals":{"total":9,"allowed":4,"blocked":0,"retryLater":0,"wouldBlock":3,"wouldRetry":2,
+                  "avgMs":4.0,"p95Ms":5.0},
+                 "series":[{"start":"%s","allowed":4,"blocked":0,"retryLater":0,"wouldBlock":3}],
+                 "blocksBySource":[],"topPackages":[],"topClients":[],
+                 "wouldBlocksBySource":[{"key":"REGISTRY_QUARANTINE","detail":"","count":2},
+                                        {"key":"EXTERNAL_VALIDATION_PENDING","detail":"","count":2},
+                                        {"key":"PUBLIC_VULN_MALWARE","detail":"","count":1}],
+                 "topWouldBlockPackages":[{"key":"fresh-pkg","detail":"npm","count":2}]}
+                """.formatted(HOUR_AGO, NOW, HOUR_AGO))));
+        String blocks = "[" + observed(14, "fresh-pkg", "2.0.0", "REGISTRY_QUARANTINE", "=too young", "ci-runner", null) + ","
+                + observed(13, "fresh-pkg", "2.0.0", "REGISTRY_QUARANTINE", "=too young", "laptop-7", null) + ","
+                + observed(12, "evil", "6.6.6", "PUBLIC_VULN_MALWARE", "Known malware MAL-2026-1", "ci-runner", null) + "]";
+        String retries = "[" + observed(11, "waiting-pkg", "1.0.0", "EXTERNAL_VALIDATION_PENDING", "Scan pending", "ci-runner", null) + ","
+                + observed(10, "refused-pkg", "3.0.0", "EXTERNAL_VALIDATION_PENDING", "Scan pending", "ci-runner", "BLOCKED") + "]";
+        w.stubFor(get(urlPathEqualTo("/api/admin/audit/decisions")).withQueryParam("verdict", equalTo("WOULD_BLOCK"))
+                .willReturn(okJson("{\"rows\":" + blocks + ",\"nextCursor\":null}")));
+        w.stubFor(get(urlPathEqualTo("/api/admin/audit/decisions")).withQueryParam("verdict", equalTo("WOULD_RETRY"))
+                .willReturn(okJson("{\"rows\":" + retries + ",\"nextCursor\":null}")));
+        w.stubFor(get(urlPathEqualTo("/api/admin/audit/decisions/12"))
+                .willReturn(okJson(observed(12, "evil", "6.6.6", "PUBLIC_VULN_MALWARE", "Known malware MAL-2026-1", "ci-runner", null))));
+        w.stubFor(get(urlPathEqualTo("/api/admin/audit/decisions/11"))
+                .willReturn(okJson(observed(11, "waiting-pkg", "1.0.0", "EXTERNAL_VALIDATION_PENDING", "Scan pending", "ci-runner", null))));
+    }
+
+    private static String observed(int id, String pkg, String version, String source, String reason, String client, String scan) {
+        return """
+                {"id":%d,"timestamp":"%s","packageName":"%s","packageVersion":"%s","ecosystem":"npm","decisionSource":"%s",
+                 "verdict":"WOULD_BLOCK","reason":"%s","executionTimeMs":4,"fullUrl":"https://registry.npmjs.org/x","clientIp":"10.0.0.1",
+                 "userAgent":"npm/10","clientId":"%s","validationEvent":%s,"validationVerdict":%s,"validationService":%s,"validationAt":%s}"""
+                .formatted(id, NOW, pkg, version, source, reason, client, scan == null ? "null" : "\"CALLBACK\"",
+                        scan == null ? "null" : "\"" + scan + "\"", scan == null ? "null" : "\"scanner\"",
+                        scan == null ? "null" : "\"" + NOW + "\"");
     }
 }

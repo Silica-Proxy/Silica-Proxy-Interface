@@ -81,6 +81,9 @@ public class DashboardService {
             List<Count> blocksBySource,
             List<Count> topPackages,
             List<Count> topClients,
+            List<Count> wouldBlockChecks,
+            List<Count> wouldRetryChecks,
+            List<Count> topWouldBlockPackages,
             long pendingValidations,
             long answeredValidations,
             @Nullable RetryOutcome retryOutcome,
@@ -92,6 +95,9 @@ public class DashboardService {
             blocksBySource = List.copyOf(blocksBySource);
             topPackages = List.copyOf(topPackages);
             topClients = List.copyOf(topClients);
+            wouldBlockChecks = List.copyOf(wouldBlockChecks);
+            wouldRetryChecks = List.copyOf(wouldRetryChecks);
+            topWouldBlockPackages = List.copyOf(topWouldBlockPackages);
         }
 
         public long maxBlocksBySource() {
@@ -122,6 +128,9 @@ public class DashboardService {
                 orEmpty(summary.blocksBySource()),
                 orEmpty(summary.topPackages()),
                 orEmpty(summary.topClients()),
+                summary.wouldBlockChecks(),
+                summary.wouldRetryChecks(),
+                orEmpty(summary.topWouldBlockPackages()),
                 pending,
                 answered,
                 retryOutcome,

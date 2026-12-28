@@ -10,6 +10,7 @@
                   th:text="#{simulation.single(${singleTarget}, ${outcome})}">…</span>
         </div>
         <th:block th:if="${impact != null}" th:with="i=${impact}">
+            <div class="flash info" th:if="${observing}"><span th:text="#{simulation.observing}">Observation mode: nothing is blocked today.</span></div>
             <div class="grid kpis mb-s">
                 <div class="card kpi block"><div class="label" th:text="#{simulation.newlyBlocked}">Would become blocked</div>
                     <div class="value" th:text="${#lists.size(i.newlyBlocked)}">0</div>
@@ -17,6 +18,9 @@
                 <div class="card kpi allow"><div class="label" th:text="#{simulation.newlyAllowed}">Would become allowed</div>
                     <div class="value" th:text="${#lists.size(i.newlyAllowed)}">0</div>
                     <div class="hint" th:text="#{simulation.requests(${@fmt.number(i.allowedRequests())})}">0</div></div>
+                <div class="card kpi would" th:if="${i.observed > 0}"><div class="label" th:text="#{simulation.noLongerWouldBlock}">Would no longer be refused</div>
+                    <div class="value" th:text="${#lists.size(i.noLongerWouldBlock)}">0</div>
+                    <div class="hint" th:text="#{simulation.requests(${@fmt.number(i.noLongerWouldBlockRequests())})}">0</div></div>
                 <div class="card kpi"><div class="label" th:text="#{simulation.unchanged}">Unchanged</div>
                     <div class="value" th:text="${i.unchanged}">0</div>
                     <div class="hint" th:text="#{simulation.examined(${i.candidates}, ${@fmt.range(i.range)})}">…</div></div>
@@ -36,8 +40,10 @@
             </table>
             <div th:replace="~{fragments/simulation :: changes(title=#{simulation.newlyBlocked}, list=${i.newlyBlocked})}"></div>
             <div th:replace="~{fragments/simulation :: changes(title=#{simulation.newlyAllowed}, list=${i.newlyAllowed})}"></div>
+            <div th:replace="~{fragments/simulation :: changes(title=#{simulation.noLongerWouldBlock}, list=${i.noLongerWouldBlock})}"></div>
             <p class="small muted" th:text="#{simulation.note}">The replay only considers the simulated rules: rules already in place are ignored,
                 and a package already blocked by a policy is not counted as “allowed”.</p>
+            <p class="small muted" th:if="${i.observed > 0}" th:text="#{simulation.observed.note(${i.observed})}">Versions seen in observation mode.</p>
         </th:block>
         <div th:if="${impact == null and single == null}" class="flash info"
              th:text="#{simulation.valid(${#lists.size(rules)})}">Valid rules (0). Enter a package and a version, or tick replay, to see their effect.</div>
