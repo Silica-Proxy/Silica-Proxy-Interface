@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="figures" id="observation-body"
+     th:with="o=${observation}, t=${observation.totals}, purge=${observation.purge}, malware=${observation.purge.malware()}, ecoParam=${eco ?: ''}">
+
+    <div class="flash info" th:if="${status.enforcement.name() == 'ENFORCE'}"><span th:text="#{observation.enforcing}">The proxy enforces its blocks.</span></div>
+    <div class="flash info" th:if="${status.enforcement.name() == 'UNKNOWN'}"><span th:text="#{observation.unknownMode}">Mode unknown.</span></div>
+
+    <!-- Malware first : an incident, whatever the rest says. -->
+    <section class="incident" role="alert" th:if="${!malware.isEmpty()}" aria-labelledby="incident-title">
+        <h2 id="incident-title" th:text="#{observation.malware.title(${#lists.size(malware)})}">☠ Malware downloaded</h2>
+        <p th:text="#{observation.malware.help}">Treat it as an incident now.</p>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th th:text="#{common.eco}">Eco.</th><th th:text="#{common.package}">Package</th><th th:text="#{common.version}">Version</th><th th:text="#{common.reason}">Reason</th><th class="num" th:text="#{observation.downloads}">Downloads</th><th th:text="#{observation.lastDownload}">Last download</th><th th:text="#{common.clients}">Clients</th></tr></thead>
+                <tbody>
+                <tr th:each="v : ${malware}">
+                    <td><span class="eco" th:text="${v.ecosystem}">npm</span></td>
+                    <td class="wrap-anywhere"><a th:href="@{/packages/view(eco=${v.ecosystem}, name=${v.packageName}, version=${v.version})}" th:text="${v.packageName}">evil</a></td>
+                    <td class="mono wrap-anywhere" th:text="${v.version}">1.0.0</td>
+                    <td class="small wrap-anywhere"><a th:if="${v.advisoryId != null}" th:href="@{/vulnerabilities/{id}(id=${v.advisoryId})}" th:text="${v.advisoryId}">MAL-1</a>
+                        <span th:text="${@fmt.truncate(v.reason, 160)}">reason</span></td>
+                    <td class="num"><a th:href="@{/decisions(range=${range.label()}, verdict='WOULD_BLOCK', eco=${v.ecosystem}, pkg='=' + ${v.packageName}, version=${v.version})}"
+                                       th:text="${@fmt.number(v.downloads)}">1</a></td>
+                    <td class="nowrap" th:text="${@fmt.dateTime(v.lastSeen)}">…</td>
+                    <td class="small wrap-anywhere"><span th:replace="~{fragments/observation :: clients(v=${v})}"></span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <div class="grid kpis">
+        <div class="card kpi">
+            <div class="label" th:text="#{dashboard.requests} + ' · ' + ${@fmt.range(range)}">Requests</div>
+            <div class="value" th:text="${@fmt.number(t.total)}">0</div>
+            <div class="hint"><span th:text="${@fmt.number(t.allowed)}">0</span> <th:block th:text="#{dashboard.allowed}">allowed</th:block></div>
+        </div>
+        <a class="card kpi would plain" th:href="@{/decisions(range=${range.label()}, verdict='WOULD_BLOCK', eco=${ecoParam})}">
+            <div class="label" th:text="#{observation.wouldBlock}">Would be refused</div>
+            <div class="value" th:text="${@fmt.number(t.wouldBlock)}">0</div>
+            <div class="hint" th:text="#{observation.wouldBlock.hint}">downloads that would get a 403</div>
+        </a>
+        <a class="card kpi plain" href="#purge">
+            <div class="label" th:text="#{observation.versions}">Versions to purge</div>
+            <div class="value" th:text="${purge.truncated} ? '≥ ' + ${@fmt.number(#lists.size(purge.versions))} : ${@fmt.number(#lists.size(purge.versions))}">0</div>
+            <div class="hint" th:text="#{observation.versions.hint(${#lists.size(malware)})}">of which 0 malware</div>
+        </a>
+        <a class="card kpi plain" th:href="@{/decisions(range=${range.label()}, verdict='WOULD_RETRY', eco=${ecoParam})}">
+            <div class="label" th:text="#{observation.wouldRetry}">Would have waited (429)</div>
+            <div class="value" th:text="${@fmt.number(t.wouldRetry)}">0</div>
+            <div class="hint" th:text="#{observation.wouldRetry.hint}">mostly first downloads waiting for a scan, not refused packages</div>
+        </a>
+    </div>
+
+    <div class="card mt" th:unless="${t.observed()}">
+        <div class="empty" th:text="#{observation.empty}">Nothing in this period.</div>
+    </div>
+
+    <th:block th:if="${t.observed()}">
+        <div class="grid two mt">
+            <div class="card">
+                <div class="card-head"><h2 th:text="#{observation.byStep}">What would be refused, by step</h2></div>
+                <div th:replace="~{fragments/observation :: checks(blocks=${o.wouldBlockChecks}, retries=${o.wouldRetryChecks}, range=${range}, eco=${ecoParam})}"></div>
+            </div>
+            <div class="card flush">
+                <h2 th:text="#{observation.topPackages}">Packages most often concerned</h2>
+                <div th:replace="~{fragments/observation :: packages(list=${o.topPackages}, range=${range})}"></div>
+            </div>
+        </div>
+
+        <div class="card flush mt" id="purge">
+            <div class="card-head">
+                <h2 th:text="#{observation.purge.title}">Versions to purge from the artifact repository</h2>
+                <a class="btn secondary small" th:href="@{/observation/purge.csv(range=${range.label()}, eco=${ecoParam})}" th:text="#{decisions.exportCsv}">⇩ Export CSV</a>
+            </div>
+            <div class="card-pad">
+                <p class="small muted" th:text="#{observation.purge.help}">Nexus and Artifactory keep serving what they stored.</p>
+                <div class="flash warning" role="status" th:if="${purge.truncated}"><span
+                        th:text="#{observation.purge.truncated(${@fmt.number(screenCap)}, ${@fmt.number(exportCap)})}">Truncated list.</span></div>
+                <p class="small" th:if="${purge.refusedSince() > 0}" th:text="#{observation.purge.refusedSince(${purge.refusedSince()})}">Refused after their scan.</p>
+            </div>
+            <div class="table-wrap scroll">
+                <table>
+                    <thead><tr><th th:text="#{common.eco}">Eco.</th><th th:text="#{common.package}">Package</th><th th:text="#{common.version}">Version</th><th th:text="#{common.step}">Step</th><th class="num" th:text="#{observation.downloads}">Downloads</th><th th:text="#{observation.lastDownload}">Last download</th><th th:text="#{common.clients}">Clients</th></tr></thead>
+                    <tbody>
+                    <tr th:each="v : ${purge.versions}" th:if="${vStat.index < shownVersions}">
+                        <td><span class="eco" th:text="${v.ecosystem}">npm</span></td>
+                        <td class="wrap-anywhere"><a th:href="@{/packages/view(eco=${v.ecosystem}, name=${v.packageName}, version=${v.version})}" th:text="${v.packageName}">x</a></td>
+                        <td class="mono wrap-anywhere" th:text="${v.version}">1.0.0</td>
+                        <td><span class="badge" th:classappend="${v.malware} ? 'malware' : ${@sources.tone(v.source)}" th:text="${@sources.label(v.source)}">Quarantine</span>
+                            <span class="badge block" th:if="${v.refusedSince}" th:text="#{observation.refusedSince}">refused since</span>
+                            <div class="small muted reason" th:if="${!#strings.isEmpty(v.reason)}" th:text="${@fmt.truncate(v.reason, 90)}" th:title="${v.reason}">reason</div></td>
+                        <td class="num" th:text="${@fmt.number(v.downloads)}">1</td>
+                        <td class="nowrap" th:text="${@fmt.dateTime(v.lastSeen)}">…</td>
+                        <td class="small wrap-anywhere"><span th:replace="~{fragments/observation :: clients(v=${v})}"></span></td>
+                    </tr>
+                    <tr th:if="${purge.versions.isEmpty()}"><td colspan="7" class="empty" th:text="#{common.noneFem}">None.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="small muted card-foot mt-s" th:if="${#lists.size(purge.versions) > shownVersions}"
+               th:text="#{observation.purge.shown(${shownVersions}, ${@fmt.number(#lists.size(purge.versions))})}">First 200 shown.</p>
+        </div>
+    </th:block>
+
+    <div class="card mt" th:if="${t.observed() or status.observing()}">
+        <h2 th:text="#{observation.steps.title}">From observation to enforcement</h2>
+        <ol class="todo">
+            <li th:text="#{observation.steps.malware}">Malware first.</li>
+            <li th:text="#{observation.steps.observe}">Observe long enough.</li>
+            <li><span th:text="#{observation.steps.adjust}">Adjust.</span> <a th:href="@{/policies} + '#simulator'" th:text="#{policies.simulator} + ' →'">Simulator →</a></li>
+            <li th:text="#{observation.steps.purge}">Purge.</li>
+            <li><span th:text="#{observation.steps.enforce}">Enforce.</span> <code>silicaproxy.enforcement.mode: ENFORCE</code></li>
+        </ol>
+        <p class="small muted" th:text="#{observation.limits}">What the artifact repository already stored never reaches the proxy.</p>
+    </div>
+</div>
+
+<div th:fragment="error" id="observation-body" class="flash error" role="alert">
+    <span><b th:text="#{error.proxyUnreachable}">Proxy unreachable</b> — <span th:text="${errorMessage}">message</span></span>
+    <a class="btn small secondary" th:href="@{/observation(range=${range.label()}, eco=${eco ?: ''})}" th:text="#{outage.retry}">Retry</a>
+</div>
+
+<!-- Clients that downloaded a version : a few names, then how many others. -->
+<span th:fragment="clients(v)"><th:block th:text="${#strings.listJoin(v.clients, ', ')}">ci</th:block><th:block
+        th:if="${v.clientCount > #lists.size(v.clients)}" th:text="' ' + #{observation.moreClients(${v.clientCount - #lists.size(v.clients)})}">+ 3</th:block></span>
+
+<!-- Checks behind the observed blocks ; the temporary ones (429) are kept apart : they are not refused packages. -->
+<div th:fragment="checks(blocks, retries, range, eco)">
+    <div th:replace="~{fragments/observation :: bars(list=${blocks}, verdict='WOULD_BLOCK', range=${range}, eco=${eco})}"></div>
+    <div class="empty" th:if="${blocks.isEmpty()}" th:text="#{common.none}">None.</div>
+    <th:block th:if="${!retries.isEmpty()}">
+        <h3 class="mt-l" th:text="#{observation.retryChecks}">Temporary: the client would have retried (429)</h3>
+        <div th:replace="~{fragments/observation :: bars(list=${retries}, verdict='WOULD_RETRY', range=${range}, eco=${eco})}"></div>
+    </th:block>
+</div>
+
+<!-- The list comes sorted by count : the first one gives the scale. -->
+<div class="bars" th:fragment="bars(list, verdict, range, eco)">
+    <a class="bar-row plain" th:each="c : ${list}"
+       th:href="@{/decisions(range=${range.label()}, verdict=${verdict}, source=${c.key}, eco=${eco})}">
+        <span><span class="badge" th:classappend="${@sources.tone(c.key)}" th:text="${@sources.label(c.key)}">Quarantine</span></span>
+        <span class="bar-track"><span class="bar-fill" th:classappend="${@sources.tone(c.key)}"
+              th:style="'width:' + ${c.count * 100 / list[0].count} + '%'"></span></span>
+        <span class="num" th:text="${@fmt.number(c.count)}">0</span>
+    </a>
+</div>
+
+<div class="table-wrap" th:fragment="packages(list, range)">
+    <table>
+        <tbody>
+        <tr th:each="c : ${list}">
+            <td><span class="eco" th:text="${c.detail}">npm</span></td>
+            <td class="wrap-anywhere"><a th:href="@{/packages/view(eco=${c.detail}, name=${c.key})}" th:text="${c.key}">lodash</a></td>
+            <td class="num"><a th:href="@{/decisions(range=${range.label()}, verdict='WOULD_BLOCK', eco=${c.detail}, pkg='=' + ${c.key})}"
+                               th:text="${@fmt.number(c.count)}">0</a></td>
+        </tr>
+        <tr th:if="${list.isEmpty()}"><td class="empty" th:text="#{common.none}">None.</td></tr>
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

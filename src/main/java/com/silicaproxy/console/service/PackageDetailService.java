@@ -253,7 +253,7 @@ public class PackageDetailService {
                 case "REGISTRY_NOT_FOUND" -> new Step(name, "block", reason != null ? reason : I18n.t("step.registry.notFound"),
                         "/configuration", I18n.t("step.registry.notFound.note"));
                 case "UPSTREAM_THROTTLED" -> new Step(name, "retry", reason != null ? reason : I18n.t("step.registry.throttled"),
-                        "/system", I18n.t("step.registry.throttled.note"));
+                        "/system", I18n.t(last.outcome().observed() ? "step.observed.throttled.note" : "step.registry.throttled.note"));
                 default -> "ALLOW".equals(last.lastVerdict())
                         ? new Step(name, "allow", reason != null ? reason : I18n.t("step.registry.failOpen"), "/configuration",
                                 I18n.t("step.registry.failOpen.note"))
@@ -293,7 +293,7 @@ public class PackageDetailService {
         }
         if (last != null && "API_CACHE".equals(last.lastSource())) {
             // The proxy answered from an entry that has expired or been evicted since.
-            return new Step(name, "BLOCK".equals(last.lastVerdict()) ? "block" : "allow",
+            return new Step(name, last.blocking() ? "block" : "allow",
                     last.lastReason() != null ? last.lastReason() : I18n.t("step.cache.decisionOnly"), link,
                     I18n.t("step.cache.decisionOnly.note"));
         }
@@ -308,11 +308,12 @@ public class PackageDetailService {
         String lastSource = last == null ? null : last.lastSource();
         if (last != null && decisive == STEP_LIVE && !isLiveSource(lastSource)) {
             String reason = last.lastReason();
-            boolean block = "BLOCK".equals(last.lastVerdict());
+            boolean block = last.blocking();
             return switch (String.valueOf(lastSource)) {
                 case "DEFAULT" -> new Step(I18n.t("step.live"), "allow", I18n.t("step.live.default"), "/configuration");
                 case "UPSTREAM_THROTTLED" -> new Step(I18n.t("step.live"), "retry",
-                        reason != null ? reason : I18n.t("step.live.throttled"), "/system", I18n.t("step.live.throttled.note"));
+                        reason != null ? reason : I18n.t("step.live.throttled"), "/system",
+                        I18n.t(last.outcome().observed() ? "step.observed.throttled.note" : "step.live.throttled.note"));
                 default -> new Step(I18n.t("step.live"), block ? "block" : "allow",
                         reason != null ? reason : I18n.t("step.live.failed"), "/configuration",
                         I18n.t(block ? "step.live.failed.closed" : "step.live.failed.open"));
@@ -322,7 +323,7 @@ public class PackageDetailService {
             return new Step(I18n.t("step.live"), "muted", I18n.t("step.live.disabled"), "/configuration", I18n.t("step.live.note"));
         }
         if (last != null && isLiveSource(last.lastSource())) {
-            boolean block = "BLOCK".equals(last.lastVerdict());
+            boolean block = last.blocking();
             return new Step(I18n.t("step.live"), block ? "block" : "allow",
                     last.lastReason() != null ? last.lastReason() : I18n.t("step.live.source." + last.lastSource()),
                     null, I18n.t("step.live.note"));

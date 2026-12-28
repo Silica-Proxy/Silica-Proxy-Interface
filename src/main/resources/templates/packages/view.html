@@ -32,7 +32,7 @@
                th:href="@{/packages/view(eco=${p.ecosystem}, name=${p.packageName}, version=${v.version})}"
                th:title="#{packages.chip.title(${v.hits}, ${@fmt.ago(v.lastSeen)})}">
                 <span class="mono" th:text="${v.version}">1.0.0</span>
-                <span th:replace="~{fragments/badges :: verdict(retry=${v.retryLater()}, verdict=${v.lastVerdict})}"></span>
+                <span th:replace="~{fragments/badges :: verdict(outcome=${v.outcome()})}"></span>
             </a>
         </div>
     </div>
@@ -44,13 +44,14 @@
         <div class="card" th:if="${p.version != null}">
             <div class="card-head"><h2 th:text="#{packages.decisionInputs}">Decision inputs</h2></div>
             <div th:if="${p.selectedSeen != null}" class="verdict-banner"
-                 th:classappend="${p.selectedSeen.retryLater()} ? 'retry' : (${p.selectedSeen.lastVerdict == 'ALLOW'} ? 'allow' : 'block')">
-                <span th:text="${p.selectedSeen.retryLater()} ? '⏳ 429' : (${p.selectedSeen.lastVerdict == 'ALLOW'} ? '✓ ALLOW' : '⛔ BLOCK')">BLOCK</span>
+                 th:classappend="${p.selectedSeen.outcome().tone()}">
+                <span th:text="#{${'packages.outcome.' + p.selectedSeen.outcome().name()}}">BLOCK</span>
                 <span class="badge" th:classappend="${@sources.tone(p.selectedSeen.lastSource)}" th:text="${@sources.label(p.selectedSeen.lastSource)}">step</span>
                 <span class="small normal" th:text="#{packages.lastDecision(${@fmt.ago(p.selectedSeen.lastSeen)})}">…</span>
             </div>
             <div th:if="${p.selectedSeen == null}" class="verdict-banner muted" th:text="#{packages.notRequested}">Version not requested recently: known inputs below</div>
             <p class="small muted" th:if="${p.selectedSeen != null and p.selectedSeen.lastReason != null}" th:text="${p.selectedSeen.lastReason}">reason</p>
+            <p class="small" th:if="${p.selectedSeen != null and p.selectedSeen.outcome().observed()}" th:text="#{packages.observed.note}">Downloaded: the steps say what enforcement would do.</p>
             <ol class="steps">
                 <li th:each="s : ${p.steps}" th:classappend="${s.decisive} ? 'decisive'">
                     <b><span th:text="${s.name}">Step</span> <span class="badge outline" th:if="${s.decisive}" th:text="#{step.decisive}">Decisive</span></b>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::#page})}">
+<head><title th:text="#{nav.observation} + ' · SilicaProxy Console'">Observation · SilicaProxy Console</title></head>
+<body>
+<div id="page" th:with="ecoParam=${eco ?: ''}">
+    <div class="page-head">
+        <div>
+            <div class="subtitle" th:text="#{observation.subtitle}">Before enforcing</div>
+            <h1 th:text="#{nav.observation}">Observation</h1>
+            <p class="lead" th:text="#{observation.lead}">What was downloaded and would be refused once the proxy enforces its blocks.</p>
+        </div>
+        <div class="btn-row">
+            <div class="segmented" role="group" th:aria-label="#{common.ecosystem}">
+                <a th:href="@{/observation(range=${range.label()}, eco='')}" th:classappend="${eco == null} ? 'active'" th:text="#{common.all}">All</a>
+                <a th:each="e : ${ecosystems}" th:href="@{/observation(range=${range.label()}, eco=${e})}"
+                   th:classappend="${eco == e} ? 'active'" th:text="${@fmt.ecosystemLabel(e)}">npm</a>
+            </div>
+            <div class="segmented" role="group" th:aria-label="#{common.period}">
+                <a th:each="r : ${ranges}" th:href="@{/observation(range=${r.label()}, eco=${ecoParam})}" th:text="${@fmt.range(r)}"
+                   th:classappend="${r == range} ? 'active'">30d</a>
+            </div>
+        </div>
+    </div>
+
+    <div id="observation-body" class="skeleton-zone" aria-busy="true"
+         th:attr="hx-get=@{/observation/body(range=${range.label()}, eco=${ecoParam})}" hx-trigger="load" hx-swap="outerHTML">
+        <div class="grid kpis">
+            <div class="card kpi skeleton" th:each="i : ${#numbers.sequence(1, 4)}"><div class="sk-line short"></div><div class="sk-line big"></div><div class="sk-line"></div></div>
+        </div>
+        <div class="card skeleton mt"><div class="sk-line short"></div><div class="sk-block"></div></div>
+        <span class="sr-only" th:text="#{common.loading}">Loading…</span>
+    </div>
+</div>
+</body>
+</html>

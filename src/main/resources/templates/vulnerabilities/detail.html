@@ -69,7 +69,7 @@
                 <a class="chip" th:each="v : ${a.seen}" th:classappend="${#lists.contains(versions, v.version)} ? 'affected'"
                    th:href="@{/packages/view(eco=${a.detail.row.ecosystem}, name=${a.detail.row.packageName}, version=${v.version})}">
                     <span class="mono" th:text="${v.version}">1</span>
-                    <span th:replace="~{fragments/badges :: verdict(retry=${v.retryLater()}, verdict=${v.lastVerdict})}"></span>
+                    <span th:replace="~{fragments/badges :: verdict(outcome=${v.outcome()})}"></span>
                     <span class="small muted" th:text="${v.hits} + '×'">1×</span>
                 </a>
             </div>

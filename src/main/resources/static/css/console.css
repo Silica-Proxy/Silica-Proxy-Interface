@@ -26,6 +26,8 @@
   --block-bg: #FBE7E6;
   --retry: #B26B00;
   --retry-bg: #FFF2DC;
+  --would: #6D4FC9;
+  --would-bg: #EDE8FB;
   --malware: #9C1F6E;
   --malware-bg: #F8E3F0;
   --info: #0070BA;
@@ -55,6 +57,8 @@
   --block-bg: rgba(255, 107, 102, .14);
   --retry: #F5B54A;
   --retry-bg: rgba(245, 181, 74, .14);
+  --would: #A78BFA;
+  --would-bg: rgba(167, 139, 250, .16);
   --malware: #F06BC0;
   --malware-bg: rgba(240, 107, 192, .14);
   --info: #5DB8F5;
@@ -173,6 +177,7 @@ main { padding: 22px 26px 60px; min-width: 0; }
 .kpi.block .value { color: var(--block); }
 .kpi.retry .value { color: var(--retry); }
 .kpi.allow .value { color: var(--allow); }
+.kpi.would .value { color: var(--would); }
 
 /* ── Tables ────────────────────────────────────────────────────────────── */
 .table-wrap { overflow-x: auto; }
@@ -198,6 +203,9 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .badge.block { color: var(--block); background: var(--block-bg); }
 .badge.retry { color: var(--retry); background: var(--retry-bg); }
 .badge.malware { color: var(--malware); background: var(--malware-bg); }
+/* Only recorded by the observation mode : dashed, the block did not happen. */
+.badge.would { color: var(--would); background: var(--would-bg); border: 1px dashed var(--would); }
+.badge.would-retry { color: var(--retry); background: transparent; border: 1px dashed var(--retry); }
 .badge.info { color: var(--info); background: var(--info-bg); }
 .badge.muted { color: var(--text-2); background: var(--muted-bg); }
 .badge.na { color: var(--info); background: var(--info-bg); }
@@ -259,6 +267,8 @@ textarea.code { font-family: var(--mono); font-size: 12.5px; width: 100%; min-he
 .verdict-banner.allow { background: var(--allow-bg); color: var(--allow); }
 .verdict-banner.block { background: var(--block-bg); color: var(--block); }
 .verdict-banner.retry { background: var(--retry-bg); color: var(--retry); }
+.verdict-banner.would { background: var(--would-bg); color: var(--would); border: 1px dashed var(--would); }
+.verdict-banner.would-retry { background: transparent; color: var(--retry); border: 1px dashed var(--retry); }
 .verdict-banner.muted, .verdict-banner.info { background: var(--muted-bg); color: var(--text-2); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; background: var(--surface); color: var(--text); }
@@ -427,6 +437,17 @@ a.card.plain:hover, a.bar-row.plain:hover { text-decoration: none; }
   border-radius: var(--radius); background: var(--block-bg); border: 1px solid var(--block); color: var(--block); }
 .outage .small { color: var(--text-2); margin-top: 2px; }
 .outage .btn { flex: none; }
+
+/* ── Observation mode : banner, incident, steps ────────────────────────── */
+.observing { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; padding: 12px 16px;
+  border-radius: var(--radius); background: var(--would-bg); border: 1px dashed var(--would); color: var(--text); }
+.observing b { color: var(--would); margin-right: 6px; }
+.observing .btn { flex: none; }
+.incident { margin-bottom: 16px; padding: 14px 18px; border-radius: var(--radius); background: var(--surface); border: 2px solid var(--malware); }
+.incident h2 { color: var(--malware); margin-bottom: 4px; }
+.incident p { margin: 0 0 10px; }
+.todo { margin: 0; padding-left: 20px; }
+.todo li { padding: 4px 0; }
 
 /* ── Skeletons (content loading) ───────────────────────────────────────── */
 .skeleton .sk-line, .skeleton .sk-block { background: var(--surface-2); border-radius: 6px; animation: sk 1.2s ease-in-out infinite; }

@@ -19,7 +19,7 @@
             <td class="wrap-anywhere"><b th:text="${r.packageName}">left-pad</b></td>
             <td class="wrap-anywhere mono" th:text="${r.packageVersion}">1.0.0</td>
             <td>
-                <span th:replace="~{fragments/badges :: verdict(retry=${r.retryLater()}, verdict=${r.verdict})}"></span>
+                <span th:replace="~{fragments/badges :: verdict(outcome=${r.outcome()})}"></span>
             </td>
             <td><span class="badge" th:classappend="${@sources.tone(r.decisionSource)}" th:text="${@sources.label(r.decisionSource)}"
                       th:title="${r.reason}">Quarantine</span>
@@ -55,11 +55,12 @@
             <div class="subtitle"><th:block th:text="#{decision.number}">Decision #</th:block><span th:text="${row.id}">1</span></div>
             <h2 class="wrap-anywhere"><span th:text="${row.packageName}">pkg</span>@<span th:text="${row.packageVersion}">1</span>
                 <button th:replace="~{fragments/badges :: copyValue(value=${row.packageName} + '@' + ${row.packageVersion})}"></button></h2>
-            <div class="verdict-banner" th:classappend="${row.retryLater()} ? 'retry' : (${row.verdict == 'ALLOW'} ? 'allow' : 'block')">
-                <span th:text="${row.retryLater()} ? #{decision.retryLater} : (${row.verdict == 'ALLOW'} ? '✓ ALLOW' : '⛔ BLOCK')">BLOCK</span>
+            <div class="verdict-banner" th:classappend="${row.outcome().tone()}">
+                <span th:text="#{${'decision.outcome.' + row.outcome().name()}}">BLOCK</span>
                 <span class="badge" th:classappend="${source.tone}" th:text="${source.label}">step</span>
             </div>
             <p class="muted" th:text="${source.description}">description</p>
+            <p class="small" th:if="${row.outcome().observed()}" th:text="#{${'decision.observed.' + row.outcome().name()}}">Downloaded: observation mode.</p>
             <div th:if="${row.verdict != 'ALLOW'}" class="advice-slot"
                  th:attr="hx-get=@{/packages/advice(eco=${row.ecosystem}, name=${row.packageName}, version=${row.packageVersion})}"
                  hx-trigger="load" hx-swap="outerHTML"><span class="spinner"></span></div>

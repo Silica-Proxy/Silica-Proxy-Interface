@@ -149,7 +149,7 @@ class ConsolePagesTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-        "/decisions", "/decisions?verdict=BLOCK&pkg=%3Dlodash&range=7d", "/decisions?range=30j", "/packages",
+        "/decisions", "/decisions?verdict=BLOCK&pkg=%3Dlodash&range=7d", "/decisions?range=30j", "/observation", "/packages",
         "/packages/view?eco=npm&name=left-pad&version=1.3.0", "/packages/view?eco=npm&name=@scope/pkg",
         "/policies", "/policies?evalEco=npm&evalPkg=left-pad&evalVersion=1.0.0&simPkg=left-pad&simVersion=1.3.0",
         "/vulnerabilities", "/vulnerabilities?q=GHSA-TEST", "/vulnerabilities/GHSA-TEST",

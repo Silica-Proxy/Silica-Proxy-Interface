@@ -34,6 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -78,7 +79,10 @@ public class HomeController {
         try {
             Dashboard dashboard = dashboardService.build(timeRange, Ecosystems.selected(request));
             model.addAttribute("dashboard", dashboard);
-            model.addAttribute("chartJson", chartJson(dashboard));
+            // An instance that enforces and never observed anything keeps its usual dashboard.
+            boolean observation = dashboard.totals().observed() || statusService.current().observing();
+            model.addAttribute("observation", observation);
+            model.addAttribute("chartJson", chartJson(dashboard, observation));
         } catch (ProxyApiException e) {
             model.addAttribute("errorMessage", e.getMessage());
             return "fragments/dashboard-body :: error";
@@ -94,16 +98,21 @@ public class HomeController {
         return Redirects.to(back, "/");
     }
 
-    static String chartJson(Dashboard dashboard) {
+    static String chartJson(Dashboard dashboard, boolean observation) {
         DateTimeFormatter format = DateTimeFormatter.ofPattern("day".equals(dashboard.range().bucket()) ? I18n.t("format.chartDay") : "HH:mm")
                 .withZone(ZoneId.systemDefault());
         List<Bucket> series = dashboard.series();
         Map<String, Object> spec = new LinkedHashMap<>();
         spec.put("labels", series.stream().map(b -> format.format(b.start())).toList());
-        spec.put("series", List.of(
+        List<Map<String, Object>> datasets = new ArrayList<>(List.of(
                 Map.of("label", "ALLOW", "color", "allow", "data", series.stream().map(Bucket::allowed).toList()),
                 Map.of("label", "BLOCK", "color", "block", "data", series.stream().map(Bucket::blocked).toList()),
                 Map.of("label", I18n.t("verdict.retry"), "color", "retry", "data", series.stream().map(Bucket::retryLater).toList())));
+        if (observation) {
+            datasets.add(Map.of("label", I18n.t("verdict.wouldBlock"), "color", "would",
+                    "data", series.stream().map(Bucket::wouldBlock).toList()));
+        }
+        spec.put("series", datasets);
         return JSON.writeValueAsString(spec);
     }
 }

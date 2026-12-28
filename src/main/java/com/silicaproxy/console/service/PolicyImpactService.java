@@ -24,8 +24,8 @@ import com.silicaproxy.console.client.ProxyDtos.PolicyEvaluationResponse;
 import com.silicaproxy.console.client.ProxyDtos.PolicySimulationRequest;
 import com.silicaproxy.console.client.ProxyDtos.SimulationPolicyInput;
 import com.silicaproxy.console.config.ConsoleProperties;
-import com.silicaproxy.console.client.AdminDtos;
 import com.silicaproxy.console.client.AdminDtos.DistinctDecision;
+import com.silicaproxy.console.client.AdminDtos.Outcome;
 import com.silicaproxy.console.client.ProxyAdminClient;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -79,6 +79,10 @@ public class PolicyImpactService {
 
     /**
      * Result of a replay.
+     *
+     * @param noLongerWouldBlock versions downloaded in observation mode that enforcement would have refused, and that a
+     *                           rule would now allow. Not "newly allowed" : they already went through.
+     * @param observed           versions examined whose last decision was only observed (would-block or would-429)
      */
     public record ImpactReport(
             TimeRange range,
@@ -86,13 +90,16 @@ public class PolicyImpactService {
             boolean truncated,
             List<Change> newlyBlocked,
             List<Change> newlyAllowed,
+            List<Change> noLongerWouldBlock,
             int unchanged,
+            int observed,
             List<RuleImpact> perRule,
             List<String> errors) {
 
         public ImpactReport {
             newlyBlocked = List.copyOf(newlyBlocked);
             newlyAllowed = List.copyOf(newlyAllowed);
+            noLongerWouldBlock = List.copyOf(noLongerWouldBlock);
             perRule = List.copyOf(perRule);
             errors = List.copyOf(errors);
         }
@@ -103,6 +110,10 @@ public class PolicyImpactService {
 
         public long allowedRequests() {
             return newlyAllowed.stream().mapToLong(Change::hits).sum();
+        }
+
+        public long noLongerWouldBlockRequests() {
+            return noLongerWouldBlock.stream().mapToLong(Change::hits).sum();
         }
     }
 
@@ -124,10 +135,12 @@ public class PolicyImpactService {
         List<@Nullable PolicyEvaluationResponse> results = evaluateAll(ecosystem, rules, candidates);
         List<Change> blocked = new ArrayList<>();
         List<Change> allowed = new ArrayList<>();
+        List<Change> noLongerWouldBlock = new ArrayList<>();
         LinkedHashSet<String> errors = new LinkedHashSet<>();
         long[] ruleVersions = new long[rules.size()];
         long[] ruleRequests = new long[rules.size()];
         int unchanged = 0;
+        int observed = 0;
         for (int i = 0; i < candidates.size(); i++) {
             DistinctDecision candidate = candidates.get(i);
             PolicyEvaluationResponse result = results.get(i);
@@ -142,12 +155,20 @@ public class PolicyImpactService {
                 ruleRequests[ruleIndex] += candidate.hits();
             }
             String ruleLabel = winner == null ? null : winner.packageName() + " @ " + winner.versionPattern();
-            boolean wasAllowed = "ALLOW".equals(candidate.lastVerdict());
-            boolean wasBlocked = "BLOCK".equals(candidate.lastVerdict()) && !AdminDtos.RETRY_LATER.contains(candidate.lastSource());
-            if ("BLOCKED".equals(result.decision()) && wasAllowed) {
-                blocked.add(change(candidate, "ALLOW", "BLOCK", ruleLabel));
-            } else if ("ALLOWED".equals(result.decision()) && wasBlocked && !"COMPANY_POLICY".equals(candidate.lastSource())) {
+            Outcome before = candidate.outcome();
+            if (before.observed()) {
+                observed++;
+            }
+            // Neither an ALLOW nor a would-429 (a first download waiting for a scan) is a refused package : a block rule
+            // changes both. A would-block stays one, whichever rule or check decides.
+            boolean wentThrough = before == Outcome.ALLOW || before == Outcome.WOULD_RETRY;
+            boolean allowedByRule = "ALLOWED".equals(result.decision()) && !"COMPANY_POLICY".equals(candidate.lastSource());
+            if ("BLOCKED".equals(result.decision()) && wentThrough) {
+                blocked.add(change(candidate, before.name(), "BLOCK", ruleLabel));
+            } else if (allowedByRule && before == Outcome.BLOCK) {
                 allowed.add(change(candidate, "BLOCK", "ALLOW", ruleLabel));
+            } else if (allowedByRule && before == Outcome.WOULD_BLOCK) {
+                noLongerWouldBlock.add(change(candidate, "WOULD_BLOCK", "ALLOW", ruleLabel));
             } else {
                 unchanged++;
             }
@@ -156,7 +177,8 @@ public class PolicyImpactService {
         for (int i = 0; i < rules.size(); i++) {
             perRule.add(new RuleImpact(rules.get(i), ruleVersions[i], ruleRequests[i]));
         }
-        return new ImpactReport(range, candidates.size(), truncated, blocked, allowed, unchanged, perRule, List.copyOf(errors));
+        return new ImpactReport(range, candidates.size(), truncated, blocked, allowed, noLongerWouldBlock, unchanged, observed, perRule,
+                List.copyOf(errors));
     }
 
     private List<@Nullable PolicyEvaluationResponse> evaluateAll(String ecosystem, List<SimulationPolicyInput> rules,

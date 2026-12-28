@@ -64,7 +64,7 @@
       if (charts.has(canvas)) charts.get(canvas).destroy();
       const text = css('--text-2');
       const grid = css('--border');
-      const colors = { allow: css('--allow'), block: css('--block'), retry: css('--retry'), primary: css('--primary') };
+      const colors = { allow: css('--allow'), block: css('--block'), retry: css('--retry'), would: css('--would'), primary: css('--primary') };
       const chart = new Chart(canvas, {
         type: 'bar',
         data: {

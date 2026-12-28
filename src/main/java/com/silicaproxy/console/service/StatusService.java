@@ -32,6 +32,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalDouble;
@@ -63,6 +64,21 @@ public class StatusService {
     }
 
     /**
+     * Whether the proxy applies its blocks. UNKNOWN : unreachable, or a version without observation mode.
+     */
+    public enum EnforcementMode {
+        ENFORCE, OBSERVE, UNKNOWN;
+
+        static EnforcementMode parse(@Nullable String value) {
+            return switch (value == null ? "" : value.strip().toUpperCase(Locale.ROOT)) {
+                case "ENFORCE" -> ENFORCE;
+                case "OBSERVE" -> OBSERVE;
+                default -> UNKNOWN;
+            };
+        }
+    }
+
+    /**
      * Summary of the proxy's state.
      *
      * @param health          proxy health report, null when the API could not be reached
@@ -72,6 +88,7 @@ public class StatusService {
      * @param caDaysRemaining days before the MITM CA expires, null when unknown
      * @param suspendedHosts  upstream hosts currently suspended because they throttle, null when unknown
      * @param unreachableSince first failed health check of the current outage, null when the API answers
+     * @param enforcement     whether the blocks are applied or only observed
      */
     public record SystemStatus(
             String status,
@@ -83,10 +100,16 @@ public class StatusService {
             @Nullable Integer suspendedHosts,
             List<Alert> alerts,
             Instant computedAt,
-            @Nullable Instant unreachableSince) {
+            @Nullable Instant unreachableSince,
+            EnforcementMode enforcement) {
 
         public SystemStatus {
             alerts = List.copyOf(alerts);
+        }
+
+        /** The proxy only records its blocks : it does not protect. */
+        public boolean observing() {
+            return enforcement == EnforcementMode.OBSERVE;
         }
 
         public String tone() {
@@ -188,7 +211,26 @@ public class StatusService {
             since = null;
         }
         unreachableSince = since;
-        return new SystemStatus(status, health, healthError, lastVuln, lastGitOps, caDays, suspended, alerts, now, since);
+        return new SystemStatus(status, health, healthError, lastVuln, lastGitOps, caDays, suspended, alerts, now, since,
+                enforcementMode(health, metrics));
+    }
+
+    /**
+     * Read from the gauge of the scrape already done ; the configuration is only asked for when the gauge is missing.
+     */
+    private EnforcementMode enforcementMode(@Nullable HealthReport health, PrometheusScraper.Snapshot metrics) {
+        OptionalDouble observing = metrics.value("silicaproxy_enforcement_observing");
+        if (observing.isPresent()) {
+            return observing.getAsDouble() > 0 ? EnforcementMode.OBSERVE : EnforcementMode.ENFORCE;
+        }
+        if (health == null) {
+            return EnforcementMode.UNKNOWN;
+        }
+        try {
+            return EnforcementMode.parse(admin.config().propertiesOrEmpty().get("enforcement.mode"));
+        } catch (ProxyApiException e) {
+            return EnforcementMode.UNKNOWN;
+        }
     }
 
     private List<JobRow> safeJobs() {
