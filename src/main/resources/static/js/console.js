@@ -113,7 +113,8 @@
     const url = new URL(window.location.href);
     url.searchParams.delete('decision');
     url.searchParams.delete('ts');
-    if (add) {
+    // Only a decision has a shareable link.
+    if (add && add.decision) {
       url.searchParams.set('decision', add.decision);
       url.searchParams.set('ts', add.ts);
     }

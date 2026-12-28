@@ -24,7 +24,11 @@ import com.silicaproxy.console.client.AdminDtos.AuditRow;
 import com.silicaproxy.console.client.AdminDtos.BlockedVerdict;
 import com.silicaproxy.console.client.AdminDtos.CacheEntry;
 import com.silicaproxy.console.client.AdminDtos.CacheStat;
+import com.silicaproxy.console.client.AdminDtos.DangerousDownloads;
 import com.silicaproxy.console.client.AdminDtos.DecisionPage;
+import com.silicaproxy.console.client.AdminDtos.DeliveryDetail;
+import com.silicaproxy.console.client.AdminDtos.DeliveryFilter;
+import com.silicaproxy.console.client.AdminDtos.DeliveryPage;
 import com.silicaproxy.console.client.AdminDtos.DistinctDecision;
 import com.silicaproxy.console.client.AdminDtos.EffectiveConfig;
 import com.silicaproxy.console.client.AdminDtos.FailedAdvisory;
@@ -280,6 +284,50 @@ public class ProxyAdminClient {
     public List<BlockedVerdict> blockedVerdictsFor(String ecosystem, String packageName) {
         return getList("/api/admin/external-validation/verdicts", Map.of("ecosystem", ecosystem, "exactPackage", packageName),
                 new ParameterizedTypeReference<List<BlockedVerdict>>() { });
+    }
+
+    // ── Webhook events, dangerous downloads ─────────────────────────────────────────────────
+
+    /**
+     * A page of webhook events, newest first; {@code before} is the previous page's cursor.
+     */
+    public DeliveryPage deliveries(DeliveryFilter filter, @Nullable String before, int limit) {
+        Map<String, @Nullable Object> params = new LinkedHashMap<>();
+        params.put("from", filter.from());
+        params.put("to", filter.to());
+        params.put("endpoint", filter.endpoint());
+        params.put("status", filter.status());
+        params.put("eventType", filter.eventType());
+        params.put("before", before);
+        params.put("limit", limit);
+        return get("/api/admin/webhooks/deliveries", params, new ParameterizedTypeReference<DeliveryPage>() { });
+    }
+
+    /**
+     * One event with its payload, empty once the proxy purged it.
+     */
+    public Optional<DeliveryDetail> delivery(long id) {
+        try {
+            return Optional.of(get("/api/admin/webhooks/deliveries/" + id, Map.of(),
+                    new ParameterizedTypeReference<DeliveryDetail>() { }));
+        } catch (ProxyApiException e) {
+            if (e.status() == 404) {
+                return Optional.empty();
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * Versions downloaded, then found dangerous; without {@code from}, over the window of the proxy's analysis.
+     */
+    public DangerousDownloads dangerousDownloads(@Nullable Instant from, @Nullable String ecosystem, boolean malwareOnly, int limit) {
+        Map<String, @Nullable Object> params = new LinkedHashMap<>();
+        params.put("from", from);
+        params.put("ecosystem", ecosystem);
+        params.put("malwareOnly", malwareOnly);
+        params.put("limit", limit);
+        return get("/api/admin/downloads/dangerous", params, new ParameterizedTypeReference<DangerousDownloads>() { });
     }
 
     // ── Plumbing ────────────────────────────────────────────────────────────────────────────

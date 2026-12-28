@@ -158,6 +158,26 @@ public final class ProxyStubs {
         w.stubFor(get(urlPathEqualTo("/api/admin/external-validation/verdicts")).willReturn(okJson("""
                 [{"service":"scanner","ecosystem":"npm","packageName":"evil","version":"6.6.6","reason":"install script","createdAt":"%s"}]
                 """.formatted(NOW))));
+        String delivery = """
+                {"id":%d,"eventId":"7d2f4a90-3c1e-4b7a-9a55-0f6f2f0f7c11","endpoint":"%s","eventType":"%s","status":"%s","attempts":%d,
+                 "nextAttemptAt":%s,"lastError":%s,"createdAt":"%s","updatedAt":"%s"}""";
+        String failed = delivery.formatted(12, "purge", "DANGER_ALREADY_DOWNLOADED", "FAILED", 10, "null", "\"HTTP 500\"", NOW, NOW);
+        w.stubFor(get(urlPathEqualTo("/api/admin/webhooks/deliveries")).willReturn(okJson("{\"rows\":["
+                + delivery.formatted(13, "tickets", "RULE_BLOCKED", "PENDING", 1, "\"" + NOW + "\"", "\"Read timed out\"", NOW, NOW) + ","
+                + failed + "," + delivery.formatted(11, "purge", "DANGER_BLOCKED", "SENT", 1, "null", "null", NOW, NOW)
+                + "],\"nextCursor\":\"1700000000000000_11\"}")));
+        w.stubFor(get(urlPathEqualTo("/api/admin/webhooks/deliveries/12")).willReturn(okJson("{\"delivery\":" + failed
+                + ",\"payload\":\"{\\\"schemaVersion\\\":\\\"1\\\",\\\"packages\\\":[{\\\"name\\\":\\\"evil\\\"}]}\"}")));
+        w.stubFor(post(urlPathEqualTo("/api/webhooks/deliveries/retry")).willReturn(okJson("{\"endpoint\":\"purge\",\"requeued\":2}")));
+        w.stubFor(get(urlPathEqualTo("/api/admin/downloads/dangerous")).willReturn(okJson("""
+                {"analysis":{"active":true,"inactiveReason":null,"lookbackDays":90,"lastMalwareAnalysisAt":"%s","lastFullAnalysisAt":"%s"},
+                 "from":"%s","to":"%s","rows":[
+                  {"ecosystem":"npm","packageName":"@acme/evil","version":"6.6.6","malware":true,"advisoryIds":["MAL-2026-1","GHSA-TEST"],
+                   "reportedAt":"%s","firstAllowedAt":"%s","lastAllowedAt":"%s","requestCount":28,"clientCount":7,
+                   "clients":["ci-runner","c2","c3","c4","c5","c6","c7"]},
+                  {"ecosystem":"npm","packageName":"lodash","version":"4.17.20","malware":false,"advisoryIds":["GHSA-TEST"],
+                   "reportedAt":"%s","firstAllowedAt":"%s","lastAllowedAt":"%s","requestCount":1,"clientCount":0,"clients":[]}],
+                 "truncated":false}""".formatted(NOW, NOW, HOUR_AGO, NOW, NOW, HOUR_AGO, NOW, NOW, NOW, NOW))));
         w.stubFor(get(urlPathEqualTo("/api/admin/config")).willReturn(okJson("""
                 {"properties":{"quarantine.enabled":"true","quarantine.default-min-age-days":"7",
                   "quarantine.ecosystems.npm.min-age-days":"14","quarantine.ecosystems.npm.enabled":"true",

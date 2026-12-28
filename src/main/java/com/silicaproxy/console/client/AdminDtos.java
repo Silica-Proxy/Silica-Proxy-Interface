@@ -426,6 +426,86 @@ public final class AdminDtos {
                                  @Nullable String reason, @Nullable Instant createdAt) {
     }
 
+    // ── Webhook events, dangerous downloads ─────────────────────────────────────────────────
+
+    /**
+     * Filters of the journal of the webhook events, sent as query parameters.
+     */
+    public record DeliveryFilter(Instant from, Instant to, @Nullable String endpoint, @Nullable String status,
+                                 @Nullable String eventType) {
+    }
+
+    /**
+     * An event for one API; {@code nextAttemptAt} is null unless it is PENDING.
+     */
+    public record DeliveryRow(long id, String eventId, String endpoint, String eventType, String status, int attempts,
+                              @Nullable Instant nextAttemptAt, @Nullable String lastError, Instant createdAt,
+                              @Nullable Instant updatedAt) {
+
+        public boolean failed() {
+            return "FAILED".equals(status);
+        }
+
+        /**
+         * A type added by a newer proxy is shown as is.
+         */
+        public String typeLabel() {
+            return switch (eventType) {
+                case "DANGER_ALREADY_DOWNLOADED", "DANGER_BLOCKED", "RULE_BLOCKED", "UNVERIFIED_BLOCKED" ->
+                        I18n.t("deliveries.type." + eventType);
+                default -> eventType;
+            };
+        }
+    }
+
+    /**
+     * A page of webhook events; {@code nextCursor} is null on the last page.
+     */
+    public record DeliveryPage(@Nullable List<DeliveryRow> rows, @Nullable String nextCursor) {
+        public List<DeliveryRow> rowsOrEmpty() {
+            return rows == null ? List.of() : rows;
+        }
+    }
+
+    /**
+     * One event with the exact body sent, a JSON text.
+     */
+    public record DeliveryDetail(DeliveryRow delivery, String payload) {
+    }
+
+    /**
+     * Analysis of the packages already downloaded; {@code inactiveReason} : OBSERVATION_MODE or NO_SUBSCRIBED_API.
+     */
+    public record DownloadAnalysis(boolean active, @Nullable String inactiveReason, int lookbackDays,
+                                   @Nullable Instant lastMalwareAnalysisAt, @Nullable Instant lastFullAnalysisAt) {
+    }
+
+    /**
+     * A version downloaded, then found dangerous; {@code clients} only holds the most recent of {@code clientCount}.
+     */
+    public record DangerousDownload(String ecosystem, String packageName, String version, boolean malware,
+                                    @Nullable List<String> advisoryIds, Instant reportedAt, Instant firstAllowedAt,
+                                    Instant lastAllowedAt, long requestCount, long clientCount, @Nullable List<String> clients) {
+
+        public List<String> advisoryIdsOrEmpty() {
+            return advisoryIds == null ? List.of() : advisoryIds;
+        }
+
+        public List<String> clientsOrEmpty() {
+            return clients == null ? List.of() : clients;
+        }
+    }
+
+    /**
+     * Dangerous downloads of a window, malware first.
+     */
+    public record DangerousDownloads(DownloadAnalysis analysis, Instant from, Instant to, @Nullable List<DangerousDownload> rows,
+                                     boolean truncated) {
+        public List<DangerousDownload> rowsOrEmpty() {
+            return rows == null ? List.of() : rows;
+        }
+    }
+
     // ── Caches, jobs, packages, configuration ──────────────────────────────────────────────
 
     /**

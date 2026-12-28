@@ -18,7 +18,7 @@ Today SilicaProxy has no interface. It is administered through REST APIs protect
 ## 1. General principles
 - **Two roles** matching the existing keys: *Viewer* (see everything) and *Operator* (see and run actions). For a Viewer, action buttons are disabled, with a tooltip explaining why.
 - **Global status bar**, always visible: health (UP, DEGRADED or DOWN), age of the last vulnerability sync, age of the last GitOps sync, days left before the CA expires.
-- **Side navigation**: Dashboard · Decisions · Observation · Packages · Policies · Vulnerabilities · External validation · Webhooks · Caches · Syncs & jobs · Configuration · System.
+- **Side navigation**: Dashboard · Decisions · Observation · Packages · Policies · Vulnerabilities · Dangerous downloads · External validation · Webhooks · Webhook events · Caches · Syncs & jobs · Configuration · System.
 - **Global ecosystem filter** (npm, PyPI, Maven or all), kept from one screen to the next.
 - Every BLOCK verdict shows its **step** (COMPANY_POLICY, PUBLIC_VULN_MALWARE, REGISTRY_QUARANTINE…) in a clickable coloured badge that leads to the explanation.
 - **Two languages**, English and French, picked from the browser's language (English by default).
@@ -186,6 +186,15 @@ Answers the question: "Did my APIs receive the events, and if not, since when?"
 - **Health**: runs of the check of the packages already downloaded, block events lost.
 - **Global settings**: `lookback-days` and the enforcement mode.
 
+### 2.13 Webhook events
+- **Journal** of the events sent to the configured APIs: period, status, event type, API; cursor pagination.
+- **Detail drawer** with the exact body sent.
+- **"Send again"** for the events given up: one event, or all those of an API (operator, with confirmation).
+
+### 2.14 Dangerous downloads
+- **Versions downloaded, then found dangerous**, malware first, with links to the package and advisory pages.
+- **State of the analysis**: it only runs for the proxy's webhooks, never in observation mode. When it is off or not complete, the page says that an empty list proves nothing.
+
 ## 3. Key journeys
 1. **Blocked developer**: Decisions → details → package page → step → simulate an exception.
 2. **Upstream incident**: status bar → dashboard → System (suspended hosts).
@@ -220,7 +229,7 @@ Answers the question: "Did my APIs receive the events, and if not, since when?"
   - the effective configuration (secrets masked).
 
   It is documented in the proxy's `docs/api.md`.
-- **Actions:** they reuse the existing ACTION endpoints (forced syncs, external validation eviction). The console holds two separate HTTP clients, one with the AUDIT key (which also opens the READ endpoints), the other with the ACTION key.
+- **Actions:** they reuse the existing ACTION endpoints (forced syncs, external validation eviction) and `POST /api/webhooks/deliveries/retry`. The console holds two separate HTTP clients, one with the AUDIT key (which also opens the READ endpoints), the other with the ACTION key.
 
 ## Code layout (`com.silicaproxy.console`)
 
@@ -289,7 +298,15 @@ Answers the question: "Did my APIs receive the events, and if not, since when?"
   - the tagline in small, letter-spaced capitals.
 - **Themes:** light and dark, with a toggle saved in the browser.
 
+## Older proxies
+
+The pages *Webhook events* and *Dangerous downloads* use endpoints that an older proxy does not have. Such a proxy does not always answer 404: it takes an unknown GET for a download that it cannot relay and answers **502**. `ProxyApiException.endpointUnknown()` covers both, and the page shows "proxy too old" instead of the error page.
+
 ## Known limits
+
+- **Dangerous downloads:**
+  - a version listed was not necessarily notified (CVEs recorded by the first analysis);
+  - late verdicts of external scanners are not listed, only in the webhook events.
 
 - **Package page:** it shows the decision inputs. It does not replay the pipeline.
 - **Observation:** a period of 30 days at most, and only what reached the proxy: what the artifact repository had already stored is not listed. The proxy has no time series of the would-429.

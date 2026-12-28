@@ -38,7 +38,7 @@ flowchart LR
 
 ## Screens
 
-The side bar gives access to twelve screens. A status bar stays visible on every page (proxy health, age of the last vulnerability and GitOps syncs, days before the CA expires), along with a global search (`/` to focus it: package, GHSA/CVE, client IP…), a global ecosystem filter (npm, PyPI, Maven) and a light / dark theme toggle.
+The side bar gives access to fourteen screens. A status bar stays visible on every page (proxy health, age of the last vulnerability and GitOps syncs, days before the CA expires), along with a global search (`/` to focus it: package, GHSA/CVE, client IP…), a global ecosystem filter (npm, PyPI, Maven) and a light / dark theme toggle.
 
 | Screen | What you get |
 |---|---|
@@ -48,8 +48,10 @@ The side bar gives access to twelve screens. A status bar stays visible on every
 | **Packages** | One page per package: requested versions, every decision input, known vulnerabilities, what to do next, history, revalidation |
 | **Policies** | GitOps rules, package evaluator, YAML simulator replaying the impact on recent decisions, GitOps sync |
 | **Vulnerabilities** | Local advisory database by source and ecosystem, search (id, alias, package), advisory page, latest malware |
+| **Dangerous downloads** | Versions downloaded, then found dangerous (malware first), with their downloads and clients, and a warning when the proxy does not run this analysis |
 | **External validation** | Per-scanner statistics, PENDING queue, BLOCKED verdicts, rejected callbacks, targeted eviction |
 | **Webhooks** | APIs called by the proxy: subscribed events, pending events, sent / retried / given up / expired counts, health of the check of packages already downloaded |
+| **Webhook events** | Journal of the events sent to your APIs, body of each event, sending again those given up |
 | **Caches** | Cache sizes, API cache by source, lookup and eviction by version |
 | **Syncs & jobs** | Jobs, run history, ShedLock locks, manual start |
 | **Configuration** | Effective configuration (secrets masked), effective policy per ecosystem, validators |
@@ -110,6 +112,7 @@ An alert is raised when an event is given up or expires, when an API has had an 
 
 - **Java 25**, or **Docker** (see [Docker](#docker)).
 - **A SilicaProxy that exposes the admin API `/api/admin/**`** (added by the proxy's `feat/admin-read-api` branch).
+  The *Webhook events* and *Dangerous downloads* pages need a proxy with `/api/admin/webhooks/deliveries` and `/api/admin/downloads/dangerous`; with an older one, they say that the proxy is too old.
 - **The proxy API keys:**
   - `SILICAPROXY_API_KEY_AUDIT` for every read (audit log, validation history, configuration, every READ endpoint) and for the simulator;
   - `SILICAPROXY_API_KEY_ACTION` for operator actions. Without it the console stays usable, but actions answer 401.
@@ -187,7 +190,7 @@ docker build -t silica-proxy-console .
 |---|---|---|
 | `SILICAPROXY_BASE_URL` | `http://localhost:8089` | URL of the proxy API |
 | `SILICAPROXY_API_KEY_AUDIT` | — | Proxy AUDIT key (every read, simulation) |
-| `SILICAPROXY_API_KEY_ACTION` | — | Proxy ACTION key (syncs, evictions, revalidation) |
+| `SILICAPROXY_API_KEY_ACTION` | — | Proxy ACTION key (syncs, evictions, revalidation, webhook events) |
 | `GRAFANA_URL` | — | Link to Grafana in the side bar |
 | `CONSOLE_PORT` | `8090` | HTTP port of the console |
 | `CONSOLE_SESSION_SECRET` | random at startup | Secret (32 bytes or more) that signs the login and flash cookies. **Set the same value on every replica**; without it, logins do not survive a restart and are not shared behind a load balancer. |
@@ -203,7 +206,7 @@ Other settings (timeouts, maximum audit range, simulator limits) are under `cons
 Accounts are declared under `console.users`. There are two roles:
 
 - `VIEWER`: can read everything and use the simulator; action buttons are shown disabled, with a tooltip;
-- `OPERATOR`: can also run actions (syncs, evictions, revalidation).
+- `OPERATOR`: can also run actions (syncs, evictions, revalidation, sending webhook events again).
 
 Passwords are Spring Security hashes:
 
