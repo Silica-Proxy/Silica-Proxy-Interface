@@ -18,7 +18,7 @@ Today SilicaProxy has no interface. It is administered through REST APIs protect
 ## 1. General principles
 - **Two roles** matching the existing keys: *Viewer* (see everything) and *Operator* (see and run actions). For a Viewer, action buttons are disabled, with a tooltip explaining why.
 - **Global status bar**, always visible: health (UP, DEGRADED or DOWN), age of the last vulnerability sync, age of the last GitOps sync, days left before the CA expires.
-- **Side navigation**: Dashboard · Decisions · Observation · Packages · Policies · Vulnerabilities · External validation · Caches · Syncs & jobs · Configuration · System.
+- **Side navigation**: Dashboard · Decisions · Observation · Packages · Policies · Vulnerabilities · External validation · Webhooks · Caches · Syncs & jobs · Configuration · System.
 - **Global ecosystem filter** (npm, PyPI, Maven or all), kept from one screen to the next.
 - Every BLOCK verdict shows its **step** (COMPANY_POLICY, PUBLIC_VULN_MALWARE, REGISTRY_QUARANTINE…) in a clickable coloured badge that leads to the explanation.
 - **Two languages**, English and French, picked from the browser's language (English by default).
@@ -34,6 +34,7 @@ Today SilicaProxy has no interface. It is administered through REST APIs protect
 │ Policies     │                                                            │
 │ Vulnerabil.  │                                                            │
 │ Ext. valid.  │                                                            │
+│ Webhooks     │                                                            │
 │ Caches       │                                                            │
 │ Syncs        │                                                            │
 │ Configuration│                                                            │
@@ -49,7 +50,7 @@ Answers the question: "Is the proxy healthy, and what is it blocking?"
 - **Chart** of ALLOW / BLOCK / 429 over time.
 - **Blocks by step.**
 - **Top 10** blocked packages and **top 10** blocked clients.
-- **Alerts**: failed sync, suspended upstream hosts, stale vulnerability source, CA close to expiry, unreachable external validator.
+- **Alerts**: failed sync, suspended upstream hosts, stale vulnerability source, CA close to expiry, unreachable external validator, webhook events lost or stuck.
 
 ```
 ┌─ Requests 24h ─┐┌─ Blocked ──┐┌─ 429 ──┐┌─ p95 overhead ─┐┌─ Pending ─┐
@@ -178,6 +179,13 @@ For a proxy in observation mode (`silicaproxy.enforcement.mode: OBSERVE`): block
 - **Versions to purge** from the artifact repository, with a CSV export.
 - **Steps to enforcement.**
 
+### 2.12 Webhooks (read only)
+Answers the question: "Did my APIs receive the events, and if not, since when?"
+- **One row per API**: URL (without credentials nor query string), enabled or not, subscribed events, pending events, age of the oldest, sent / retried / given up / expired counts, average call.
+- **Removed APIs**: events that wait for an API that is no longer configured.
+- **Health**: runs of the check of the packages already downloaded, block events lost.
+- **Global settings**: `lookback-days` and the enforcement mode.
+
 ## 3. Key journeys
 1. **Blocked developer**: Decisions → details → package page → step → simulate an exception.
 2. **Upstream incident**: status bar → dashboard → System (suspended hosts).
@@ -233,6 +241,8 @@ For a proxy in observation mode (`silicaproxy.enforcement.mode: OBSERVE`): block
   - `PolicyImpactService`: replays a simulation through `/api/policies/simulate`.
   - `PolicyYamlParser`.
   - `ConfigViewService`.
+  - `WebhookStatusService`: joins the webhook settings (`/api/admin/config`) and the webhook metrics (`WebhookMetrics`).
+  - `WebhookAlerts`: webhook alerts, used by `StatusService`.
   - `DecisionSourceCatalog`.
   - `Formats`.
 - **`web/`**: one controller per screen, `ActionRunner` (action, `CONSOLE_AUDIT` log line, flash message), `GlobalModelAdvice`.
@@ -287,6 +297,8 @@ For a proxy in observation mode (`silicaproxy.enforcement.mode: OBSERVE`): block
   - only the simulated rules are considered;
   - it covers at most 500 distinct versions.
 - **Caches:** eviction is by version only. The proxy exposes no global purge.
+- **Webhook figures:** the pending gauges come from the proxy's database and are the same on every instance. The delivery counters belong to the proxy instance that answered the scrape, since its startup; their alerts stay until that instance restarts. A figure that is unknown (metrics unavailable, database down) is shown as a dash, never as 0, and raises no alert.
+- **Webhooks without any API:** the proxy exposes no pending gauge when no API is configured, so the events left by removed APIs are not visible then.
 - **Action trail:** operator actions are only written to the `CONSOLE_AUDIT` logger. The console keeps no history, so the logs of every replica must be collected.
 - **Messages from the proxy:** texts that come from the proxy itself (for example the message of a sync action, or a 409 detail) are shown as the proxy sends them.
 

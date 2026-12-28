@@ -38,7 +38,7 @@ flowchart LR
 
 ## Screens
 
-The side bar gives access to eleven screens. A status bar stays visible on every page (proxy health, age of the last vulnerability and GitOps syncs, days before the CA expires), along with a global search (`/` to focus it: package, GHSA/CVE, client IP…), a global ecosystem filter (npm, PyPI, Maven) and a light / dark theme toggle.
+The side bar gives access to twelve screens. A status bar stays visible on every page (proxy health, age of the last vulnerability and GitOps syncs, days before the CA expires), along with a global search (`/` to focus it: package, GHSA/CVE, client IP…), a global ecosystem filter (npm, PyPI, Maven) and a light / dark theme toggle.
 
 | Screen | What you get |
 |---|---|
@@ -49,6 +49,7 @@ The side bar gives access to eleven screens. A status bar stays visible on every
 | **Policies** | GitOps rules, package evaluator, YAML simulator replaying the impact on recent decisions, GitOps sync |
 | **Vulnerabilities** | Local advisory database by source and ecosystem, search (id, alias, package), advisory page, latest malware |
 | **External validation** | Per-scanner statistics, PENDING queue, BLOCKED verdicts, rejected callbacks, targeted eviction |
+| **Webhooks** | APIs called by the proxy: subscribed events, pending events, sent / retried / given up / expired counts, health of the check of packages already downloaded |
 | **Caches** | Cache sizes, API cache by source, lookup and eviction by version |
 | **Syncs & jobs** | Jobs, run history, ShedLock locks, manual start |
 | **Configuration** | Effective configuration (secrets masked), effective policy per ecosystem, validators |
@@ -83,6 +84,15 @@ The local advisory database (OSV, GHSA, GitLab Advisory and OpenSSF malicious pa
 | Inventory | Advisory |
 |---|---|
 | ![Vulnerabilities](docs/screenshots/vulnerabilities.png) | ![Advisory](docs/screenshots/advisory.png) |
+
+### Webhooks: did my APIs receive the events?
+
+The proxy can call your APIs when it blocks a download, or when a package already downloaded turns out to be dangerous (see the proxy's `docs/webhooks.md`). The Webhooks screen lists these APIs, without the credentials or query string of their URL, and tells what each one received and what is still waiting. It needs no extra setting: it reads the proxy's effective configuration and `/actuator/prometheus`.
+
+- **Pending events and their age** come from the proxy's database, so every proxy instance gives the same value.
+- **Sent, retried, given up and expired counts** belong to the proxy instance that answered, and go back to zero when it restarts. Behind a load balancer, two page loads can therefore show different counts: use Grafana for the total.
+
+An alert is raised when an event is given up or expires, when an API has had an event waiting for more than 15 minutes, when events wait for an API that was removed, and when block events are lost.
 
 ### More screens
 

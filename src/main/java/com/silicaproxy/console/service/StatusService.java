@@ -132,9 +132,10 @@ public class StatusService {
     }
 
     /**
-     * Forgets the cached status, e.g. after an action that changes it.
+     * Forgets the cached status and the metrics behind it, e.g. after an action that changes it.
      */
     public void invalidate() {
+        prometheus.invalidate();
         cached = null;
     }
 
@@ -199,6 +200,8 @@ public class StatusService {
                 alerts.add(Alert.warning("/system", "alert.suspendedHosts", suspended));
             }
         }
+
+        alerts.addAll(WebhookAlerts.from(metrics));
 
         String status = health == null ? "UNREACHABLE" : health.status();
         Instant since = unreachableSince;

@@ -153,7 +153,7 @@ class ConsolePagesTest {
         "/packages/view?eco=npm&name=left-pad&version=1.3.0", "/packages/view?eco=npm&name=@scope/pkg",
         "/policies", "/policies?evalEco=npm&evalPkg=left-pad&evalVersion=1.0.0&simPkg=left-pad&simVersion=1.3.0",
         "/vulnerabilities", "/vulnerabilities?q=GHSA-TEST", "/vulnerabilities/GHSA-TEST",
-        "/external-validation", "/caches", "/caches?q=lodash", "/jobs", "/jobs?job=osv-npm", "/configuration", "/system"})
+        "/external-validation", "/webhooks", "/caches", "/caches?q=lodash", "/jobs", "/jobs?job=osv-npm", "/configuration", "/system"})
     void everyPageRendersForAViewer(String path) throws Exception {
         for (String language : new String[]{"en", "fr"}) {
             mvc.perform(get(path).header("Accept-Language", language).with(user("viewer").roles("VIEWER")))

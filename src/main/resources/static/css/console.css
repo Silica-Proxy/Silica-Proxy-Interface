@@ -283,6 +283,7 @@ pre.block { background: var(--surface-2); border: 1px solid var(--border); borde
 .tabs a { padding: 8px 14px; color: var(--text-2); border-bottom: 2px solid transparent; }
 .tabs a.active { color: var(--primary); border-bottom-color: var(--primary); }
 .tabs a:hover { text-decoration: none; color: var(--text); }
+.webhook-api { min-width: 270px; }
 .config-key { font-family: var(--mono); font-size: 12.5px; }
 .config-dots { border-bottom: 1px dotted var(--border); flex: 1; margin: 0 8px 4px; }
 .config-row { display: flex; align-items: flex-end; padding: 4px 0; }
