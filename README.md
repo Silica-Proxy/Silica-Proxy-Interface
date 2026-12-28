@@ -274,7 +274,16 @@ The tests need neither Docker nor a database:
 - every page is rendered, in English and in French;
 - roles and actions are checked, including the key used for each call.
 
-The CI (`.github/workflows`) runs the build, the tests, PMD and Checkstyle on every pull request.
+What only runs in a browser (`console.js`, htmx, charts) has its own tests, with [Playwright](https://playwright.dev/java/) and a headless Chromium. They are not part of `test` nor `build`:
+
+```bash
+./gradlew installBrowsers   # once, and after a Playwright upgrade
+./gradlew uiTest
+```
+
+A failed test leaves a trace in `build/reports/ui-traces`, to open on <https://trace.playwright.dev> (the file stays in your browser).
+
+The CI (`.github/workflows`) runs the build, the tests, the browser tests, PMD and Checkstyle on every pull request.
 
 ### Screenshots
 

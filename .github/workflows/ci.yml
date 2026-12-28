@@ -65,6 +65,42 @@ jobs:
             build/reports/tests
           retention-days: 7
 
+  # ── Browser tests ────────────────────────────────────────────────────────────
+  ui-test:
+    needs: build
+    runs-on: ubuntu-latest # No container: the Temurin image lacks the system libraries of Chromium
+    env:
+      GRADLE_USER_HOME: ${{ github.workspace }}/.gradle
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Setup Gradle and browser cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            .gradle/wrapper
+            .gradle/caches
+            ~/.cache/ms-playwright
+          key: ${{ runner.os }}-ui-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'build.gradle') }}
+          restore-keys: |
+            ${{ runner.os }}-ui-
+      - name: Install Chromium
+        run: ./gradlew --no-daemon --non-interactive installBrowsers -PwithDeps
+      - name: Run browser tests
+        run: ./gradlew --no-daemon --non-interactive uiTest
+      - name: Upload reports and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-test-results
+          path: |
+            build/reports/tests/uiTest
+            build/reports/ui-traces
+          retention-days: 7
+
   # ── Quality: Code Complexity (PMD) ───────────────────────────────────────────
   pmd:
     needs: build
