@@ -24,6 +24,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Mirrors of the JSON bodies of the proxy's read-only admin API ({@code /api/admin/**}).
@@ -36,7 +38,75 @@ public final class AdminDtos {
     public static final List<String> RETRY_LATER = List.of(
             "EXTERNAL_VALIDATION_PENDING", "EXTERNAL_VALIDATION_UNAVAILABLE", "UPSTREAM_THROTTLED");
 
+    private static final Pattern MALWARE_ID = Pattern.compile("(?<![\\w-])MAL-\\d[\\w-]*");
+
     private AdminDtos() {
+    }
+
+    /**
+     * What a decision did to the request. The proxy writes the same verdict for a 403 and a 429 (BLOCK), and for the
+     * two blocks its observation mode only records (WOULD_BLOCK) : the decision source tells them apart.
+     * {@code tone} is a CSS modifier.
+     */
+    public enum Outcome {
+        ALLOW("allow"), BLOCK("block"), RETRY("retry"),
+        /** Downloaded in observation mode, would have been refused (403). */
+        WOULD_BLOCK("would"),
+        /** Downloaded in observation mode, would have been told to retry later (429) : not a refused package. */
+        WOULD_RETRY("would-retry");
+
+        private final String tone;
+
+        Outcome(String tone) {
+            this.tone = tone;
+        }
+
+        public static Outcome of(@Nullable String verdict, @Nullable String decisionSource) {
+            boolean retryLater = decisionSource != null && RETRY_LATER.contains(decisionSource);
+            if ("ALLOW".equals(verdict)) {
+                return ALLOW;
+            }
+            if ("WOULD_BLOCK".equals(verdict)) {
+                return retryLater ? WOULD_RETRY : WOULD_BLOCK;
+            }
+            return retryLater ? RETRY : BLOCK;
+        }
+
+        public String tone() {
+            return tone;
+        }
+
+        /** Only recorded by the observation mode : the package was downloaded. */
+        public boolean observed() {
+            return this == WOULD_BLOCK || this == WOULD_RETRY;
+        }
+
+        /** Short text of the badge. */
+        public String label() {
+            return switch (this) {
+                case ALLOW, BLOCK -> name();
+                case RETRY -> "429";
+                case WOULD_BLOCK, WOULD_RETRY -> I18n.t("verdict.badge." + name());
+            };
+        }
+    }
+
+    /**
+     * Identifier of the malware advisory ({@code MAL-…}) named by a decision's reason, or null.
+     */
+    public static @Nullable String malwareId(@Nullable String reason) {
+        if (reason == null) {
+            return null;
+        }
+        Matcher matcher = MALWARE_ID.matcher(reason);
+        return matcher.find() ? matcher.group() : null;
+    }
+
+    /**
+     * Known malware : stopped by the malware step, or by another one (API cache, live APIs...) naming a malware advisory.
+     */
+    static boolean malware(@Nullable String decisionSource, @Nullable String reason) {
+        return "PUBLIC_VULN_MALWARE".equals(decisionSource) || malwareId(reason) != null;
     }
 
     // ── Audit ───────────────────────────────────────────────────────────────────────────────
@@ -63,12 +133,16 @@ public final class AdminDtos {
             @Nullable String validationService,
             @Nullable Instant validationAt) {
 
-        public boolean retryLater() {
-            return RETRY_LATER.contains(decisionSource);
+        public Outcome outcome() {
+            return Outcome.of(verdict, decisionSource);
+        }
+
+        public boolean malware() {
+            return AdminDtos.malware(decisionSource, reason);
         }
 
         /**
-         * A 429 answered because of an external validation : its later result is worth showing.
+         * A 429 answered (or observed) because of an external validation : its later result is worth showing.
          */
         public boolean awaitsValidation() {
             return "EXTERNAL_VALIDATION_PENDING".equals(decisionSource) || "EXTERNAL_VALIDATION_UNAVAILABLE".equals(decisionSource);
@@ -90,8 +164,8 @@ public final class AdminDtos {
     }
 
     /**
-     * Filters of the decision explorer, sent as query parameters. {@code verdict} : ALLOW, BLOCK or RETRY;
-     * {@code packageName} : "contains", or exact when prefixed with {@code =}.
+     * Filters of the decision explorer, sent as query parameters. {@code verdict} : ALLOW, BLOCK, RETRY, or
+     * WOULD_BLOCK / WOULD_RETRY (observation mode; an older proxy refuses them); {@code packageName} : "contains", or exact when prefixed with {@code =}.
      */
     public record AuditFilter(
             Instant from,
@@ -151,9 +225,21 @@ public final class AdminDtos {
     }
 
     /**
-     * Number of decisions by kind over a window.
+     * Number of decisions by kind over a window. {@code wouldBlock} and {@code wouldRetry} were downloaded in
+     * observation mode; both are 0 with a proxy that does not have this mode.
      */
-    public record Totals(long total, long allowed, long blocked, long retryLater, double avgMs, double p95Ms) {
+    public record Totals(long total, long allowed, long blocked, long retryLater, @Nullable Long wouldBlock,
+                         @Nullable Long wouldRetry, double avgMs, double p95Ms) {
+
+        // Boxed, never null once built : the JSON mapper refuses a missing primitive (older proxy).
+        public Totals {
+            wouldBlock = wouldBlock == null ? 0L : wouldBlock;
+            wouldRetry = wouldRetry == null ? 0L : wouldRetry;
+        }
+
+        public boolean observed() {
+            return wouldBlock > 0 || wouldRetry > 0;
+        }
 
         public double blockedPercent() {
             return total == 0 ? 0 : 100.0 * blocked / total;
@@ -163,7 +249,10 @@ public final class AdminDtos {
     /**
      * Decisions of one time bucket.
      */
-    public record Bucket(Instant start, long allowed, long blocked, long retryLater) {
+    public record Bucket(Instant start, long allowed, long blocked, long retryLater, @Nullable Long wouldBlock) {
+        public Bucket {
+            wouldBlock = wouldBlock == null ? 0L : wouldBlock;
+        }
     }
 
     /**
@@ -177,7 +266,23 @@ public final class AdminDtos {
      */
     public record Summary(Instant from, Instant to, Totals totals, @Nullable List<Bucket> series,
                           @Nullable List<Count> blocksBySource, @Nullable List<Count> topPackages,
-                          @Nullable List<Count> topClients) {
+                          @Nullable List<Count> topClients, @Nullable List<Count> wouldBlocksBySource,
+                          @Nullable List<Count> topWouldBlockPackages) {
+
+        /** Checks that would have refused a package (403), observation mode. */
+        public List<Count> wouldBlockChecks() {
+            return checks(false);
+        }
+
+        /** Checks that would have asked the client to retry later (429), observation mode. */
+        public List<Count> wouldRetryChecks() {
+            return checks(true);
+        }
+
+        private List<Count> checks(boolean retryLater) {
+            return wouldBlocksBySource == null ? List.of()
+                    : wouldBlocksBySource.stream().filter(c -> RETRY_LATER.contains(c.key()) == retryLater).toList();
+        }
     }
 
     /**
@@ -186,8 +291,17 @@ public final class AdminDtos {
     public record VersionSeen(String version, long hits, Instant lastSeen, String lastVerdict, String lastSource,
                               @Nullable String lastReason) {
 
-        public boolean retryLater() {
-            return RETRY_LATER.contains(lastSource);
+        public Outcome outcome() {
+            return Outcome.of(lastVerdict, lastSource);
+        }
+
+        /** The last decision was a block, applied or only observed. */
+        public boolean blocking() {
+            return outcome() != Outcome.ALLOW;
+        }
+
+        public boolean malware() {
+            return AdminDtos.malware(lastSource, lastReason);
         }
     }
 
@@ -196,6 +310,10 @@ public final class AdminDtos {
      */
     public record DistinctDecision(String packageName, String version, String lastVerdict, String lastSource, long hits,
                                    @Nullable List<String> clients) {
+
+        public Outcome outcome() {
+            return Outcome.of(lastVerdict, lastSource);
+        }
 
         public List<String> clientsOrEmpty() {
             return clients == null ? List.of() : clients;

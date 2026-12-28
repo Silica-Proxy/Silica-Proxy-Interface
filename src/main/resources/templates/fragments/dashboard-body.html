@@ -26,6 +26,12 @@
                 <th:block th:if="${d.retryOutcome.truncated}"> · <span th:text="#{dashboard.retry.sample(${d.retryOutcome.SAMPLE})}">sample</span></th:block>
             </div>
         </a>
+        <a class="card kpi would plain" th:if="${observation}" th:href="@{/observation(range=${range.label()})}">
+            <div class="label" th:text="#{observation.wouldBlock}">Would be refused</div>
+            <div class="value" th:text="${@fmt.number(t.wouldBlock)}">0</div>
+            <div class="hint" th:text="#{dashboard.wouldBlock.hint}">downloaded: observation mode</div>
+            <div class="hint" th:if="${t.wouldRetry > 0}" th:text="#{dashboard.wouldRetry(${@fmt.number(t.wouldRetry)})}">0 would have waited (429)</div>
+        </a>
         <div class="card kpi">
             <div class="label" th:text="#{dashboard.latency}">Decision latency</div>
             <div class="value" th:text="${@fmt.decimal(t.p95Ms, 0)} + ' ms'">0 ms</div>
@@ -48,6 +54,7 @@
                 <canvas th:attr="data-chart=${chartJson}" th:aria-label="#{dashboard.verdictsOverTime}" role="img"></canvas>
             </div>
             <div class="empty" th:if="${d.series.isEmpty()}" th:text="#{dashboard.noDecisions}">No decisions in this period.</div>
+            <p class="small muted" th:if="${t.wouldRetry > 0}" th:text="#{dashboard.wouldRetry.notInChart}">The would-429 downloads are not in this chart.</p>
         </div>
         <div class="card">
             <div class="card-head"><h2 th:text="#{dashboard.blocksByStep}">Blocks by step</h2></div>
@@ -61,6 +68,18 @@
                 </a>
             </div>
             <div class="empty" th:if="${d.blocksBySource.isEmpty()}" th:text="#{dashboard.noBlocks}">No blocks in this period.</div>
+        </div>
+    </div>
+
+    <div class="grid two mt" id="observed" th:if="${observation}">
+        <div class="card">
+            <div class="card-head"><h2 th:text="#{observation.byStep}">What would be refused, by step</h2>
+                <a class="small" th:href="@{/observation(range=${range.label()})}" th:text="#{nav.observation} + ' →'">Observation →</a></div>
+            <div th:replace="~{fragments/observation :: checks(blocks=${d.wouldBlockChecks}, retries=${d.wouldRetryChecks}, range=${range}, eco=${globalEcosystem ?: ''})}"></div>
+        </div>
+        <div class="card flush">
+            <h2 th:text="#{observation.topPackages}">Packages most often concerned</h2>
+            <div th:replace="~{fragments/observation :: packages(list=${d.topWouldBlockPackages}, range=${range})}"></div>
         </div>
     </div>
 

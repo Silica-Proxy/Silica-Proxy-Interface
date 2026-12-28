@@ -89,7 +89,7 @@ public class DecisionsController {
                     new FilterForm("24h", null, null, f.verdict(), f.source(), f.eco(), f.pkg(), f.version(), f.client()))));
         }
         if (f.verdict() != null) {
-            chips.add(new ActiveFilter(I18n.t("common.verdict"), "RETRY".equals(f.verdict()) ? "429" : f.verdict(), queryString(
+            chips.add(new ActiveFilter(I18n.t("common.verdict"), verdictLabel(f.verdict()), queryString(
                     new FilterForm(f.range(), f.from(), f.to(), null, f.source(), f.eco(), f.pkg(), f.version(), f.client()))));
         }
         if (f.source() != null) {
@@ -113,6 +113,15 @@ public class DecisionsController {
                     new FilterForm(f.range(), f.from(), f.to(), f.verdict(), f.source(), f.eco(), f.pkg(), f.version(), null))));
         }
         return chips;
+    }
+
+    private static String verdictLabel(String verdict) {
+        return switch (verdict) {
+            case "RETRY" -> "429";
+            case "WOULD_BLOCK" -> I18n.t("verdict.wouldBlock");
+            case "WOULD_RETRY" -> I18n.t("verdict.wouldRetry");
+            default -> verdict;
+        };
     }
 
     @GetMapping("/decisions")
@@ -228,7 +237,7 @@ public class DecisionsController {
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         PrintWriter out = response.getWriter();
         out.println("timestamp,ecosystem,package,version,verdict,decision_source,reason,execution_time_ms,client_ip,client_id,"
-                + "user_agent,full_url,validation_result,validation_service,validation_at");
+                + "user_agent,full_url,validation_result,validation_service,validation_at,outcome");
         // Pages through the admin API : the console has no direct access to the audit table.
         String cursor = null;
         int written = 0;
@@ -239,7 +248,7 @@ public class DecisionsController {
                         csv(row.packageVersion()), row.verdict(), row.decisionSource(), csv(row.reason()),
                         Integer.toString(row.executionTimeMs()), csv(row.clientIp()), csv(row.clientId()), csv(row.userAgent()),
                         csv(row.fullUrl()), csv(row.validationResult()), csv(row.validationService()),
-                        row.validationAt() == null ? "" : row.validationAt().toString()));
+                        row.validationAt() == null ? "" : row.validationAt().toString(), row.outcome().name()));
                 written++;
             }
             cursor = page.nextCursor();

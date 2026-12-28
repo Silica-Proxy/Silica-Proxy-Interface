@@ -43,6 +43,8 @@
                     <option value="ALLOW" th:selected="${form.verdict == 'ALLOW'}">ALLOW</option>
                     <option value="BLOCK" th:selected="${form.verdict == 'BLOCK'}">BLOCK</option>
                     <option value="RETRY" th:selected="${form.verdict == 'RETRY'}" th:text="#{verdict.retry}">429 (retry later)</option>
+                    <option value="WOULD_BLOCK" th:selected="${form.verdict == 'WOULD_BLOCK'}" th:text="#{verdict.wouldBlock}">Would block (observed)</option>
+                    <option value="WOULD_RETRY" th:selected="${form.verdict == 'WOULD_RETRY'}" th:text="#{verdict.wouldRetry}">Would 429 (observed)</option>
                 </select>
             </div>
             <div class="field">

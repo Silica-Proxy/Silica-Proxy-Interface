@@ -18,7 +18,7 @@ Today SilicaProxy has no interface. It is administered through REST APIs protect
 ## 1. General principles
 - **Two roles** matching the existing keys: *Viewer* (see everything) and *Operator* (see and run actions). For a Viewer, action buttons are disabled, with a tooltip explaining why.
 - **Global status bar**, always visible: health (UP, DEGRADED or DOWN), age of the last vulnerability sync, age of the last GitOps sync, days left before the CA expires.
-- **Side navigation**: Dashboard · Decisions · Packages · Policies · Vulnerabilities · External validation · Caches · Syncs & jobs · Configuration · System.
+- **Side navigation**: Dashboard · Decisions · Observation · Packages · Policies · Vulnerabilities · External validation · Caches · Syncs & jobs · Configuration · System.
 - **Global ecosystem filter** (npm, PyPI, Maven or all), kept from one screen to the next.
 - Every BLOCK verdict shows its **step** (COMPANY_POLICY, PUBLIC_VULN_MALWARE, REGISTRY_QUARANTINE…) in a clickable coloured badge that leads to the explanation.
 - **Two languages**, English and French, picked from the browser's language (English by default).
@@ -29,6 +29,7 @@ Today SilicaProxy has no interface. It is administered through REST APIs protect
 ├──────────────┬────────────────────────────────────────────────────────────┤
 │ Dashboard    │                                                            │
 │ Decisions    │                    (screen content)                        │
+│ Observation  │                                                            │
 │ Packages     │                                                            │
 │ Policies     │                                                            │
 │ Vulnerabil.  │                                                            │
@@ -169,11 +170,20 @@ Quarantine                                          [default] [changed] [env]
 - **Link to Grafana.**
 - **Administration action log.**
 
+### 2.11 Observation
+For a proxy in observation mode (`silicaproxy.enforcement.mode: OBSERVE`): blocks are only recorded, the packages are downloaded.
+- **Banner on every page**: the proxy does not protect.
+- **Malware really downloaded**, first, as an incident: advisory, dates, clients.
+- **Totals**, **steps** and **top packages** that would be refused. The would-429 are kept apart: they are mostly first downloads waiting for a scan.
+- **Versions to purge** from the artifact repository, with a CSV export.
+- **Steps to enforcement.**
+
 ## 3. Key journeys
 1. **Blocked developer**: Decisions → details → package page → step → simulate an exception.
 2. **Upstream incident**: status bar → dashboard → System (suspended hosts).
 3. **New critical CVE**: Vulnerabilities → advisory → affected packages and clients.
 4. **Slow external validator**: External validation → pending queue → service statistics.
+5. **Going live**: Observation → malware → simulate the exceptions → purge the artifact repository → enforce.
 
 ## 4. Open questions
 - Is an Admin role that can edit the configuration needed?
@@ -218,6 +228,7 @@ Quarantine                                          [default] [changed] [env]
 - **`service/`**
   - `StatusService`: global status bar and alerts.
   - `DashboardService`.
+  - `ObservationService`: versions downloaded in observation mode, aggregated from the paged decisions.
   - `PackageDetailService`: decision inputs of a version.
   - `PolicyImpactService`: replays a simulation through `/api/policies/simulate`.
   - `PolicyYamlParser`.
@@ -226,6 +237,25 @@ Quarantine                                          [default] [changed] [env]
   - `Formats`.
 - **`web/`**: one controller per screen, `ActionRunner` (action, `CONSOLE_AUDIT` log line, flash message), `GlobalModelAdvice`.
 - **Thymeleaf templates** in `templates/`, and htmx fragments in `templates/fragments/`.
+
+## Observation mode
+
+- **Outcome of a decision:** the proxy writes `BLOCK` for a 403 and a 429, and `WOULD_BLOCK` for both once observed; only the decision source tells them apart. `AdminDtos.Outcome` is the single place that does it. Templates never test the raw verdict to pick a badge.
+- **Mode:** `StatusService` reads the `silicaproxy_enforcement_observing` gauge of the scrape it already does, or `enforcement.mode` from the configuration when the gauge is missing. It is cached with the rest of the status. Unknown mode: no banner.
+- **Older proxy:** the missing fields read as 0 or an empty list. `WOULD_BLOCK` and `WOULD_RETRY` are only queried when the summary counts some, because an older proxy answers 400 to them.
+- **Dashboard:** the observation blocks only appear in observation mode, or when the period holds observed decisions.
+- **Purge list:** the API has no aggregate by version, so the console reads the paged decisions, up to 5,000 per kind on screen and 100,000 for the CSV. When the cap is reached, the malware step is read on its own so that no such row is lost, and the page shows a "truncated" notice. A would-429 is listed only if its scan answered BLOCKED afterwards.
+- **Simulation:** the previous state decides.
+
+  | Last decision | Rule allows | Rule blocks |
+  |---|---|---|
+  | `ALLOW` | unchanged | would become blocked |
+  | `BLOCK` | would become allowed | unchanged |
+  | 429 | unchanged | unchanged |
+  | would-block | would no longer be refused | unchanged (still refused) |
+  | would-429 | unchanged | would become blocked (it was downloaded) |
+
+  As before, a version blocked by a company policy already in place is not counted as allowed.
 
 ## Languages
 
@@ -252,6 +282,7 @@ Quarantine                                          [default] [changed] [env]
 ## Known limits
 
 - **Package page:** it shows the decision inputs. It does not replay the pipeline.
+- **Observation:** a period of 30 days at most, and only what reached the proxy: what the artifact repository had already stored is not listed. The proxy has no time series of the would-429.
 - **Simulation replay:**
   - only the simulated rules are considered;
   - it covers at most 500 distinct versions.

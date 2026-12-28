@@ -38,12 +38,13 @@ flowchart LR
 
 ## Screens
 
-The side bar gives access to ten screens. A status bar stays visible on every page (proxy health, age of the last vulnerability and GitOps syncs, days before the CA expires), along with a global search (`/` to focus it: package, GHSA/CVE, client IP…), a global ecosystem filter (npm, PyPI, Maven) and a light / dark theme toggle.
+The side bar gives access to eleven screens. A status bar stays visible on every page (proxy health, age of the last vulnerability and GitOps syncs, days before the CA expires), along with a global search (`/` to focus it: package, GHSA/CVE, client IP…), a global ecosystem filter (npm, PyPI, Maven) and a light / dark theme toggle.
 
 | Screen | What you get |
 |---|---|
 | **Dashboard** | KPIs (requests, blocks, 429s, decision latency, pending validations), verdicts over time, blocks by step, most blocked packages and clients, alerts |
 | **Decisions** | Filterable audit log (period, verdict, step, ecosystem, package, client), pagination, live mode, detail drawer, CSV export |
+| **Observation** | For a proxy in observation mode: malware really downloaded, what would be refused and by which step, versions to purge from the artifact repository (CSV), steps to enforcement |
 | **Packages** | One page per package: requested versions, every decision input, known vulnerabilities, what to do next, history, revalidation |
 | **Policies** | GitOps rules, package evaluator, YAML simulator replaying the impact on recent decisions, GitOps sync |
 | **Vulnerabilities** | Local advisory database by source and ecosystem, search (id, alias, package), advisory page, latest malware |
@@ -60,6 +61,14 @@ The audit log lists every download seen by the proxy, with its verdict and the s
 ![Decision log](docs/screenshots/decisions.png)
 
 ![Decision detail](docs/screenshots/decision-detail.png)
+
+### Observation: from observing to enforcing
+
+When the proxy runs in [observation mode](https://github.com/Silica-Proxy/Silica-Proxy/blob/main/docs/observation-mode.md) (`silicaproxy.enforcement.mode: OBSERVE`), it blocks nothing and only records what it would have blocked. Every page then carries a banner saying that the proxy does not protect, and these decisions get their own badges: *would block* (403) and *would 429*. Both were downloaded.
+
+The Observation screen puts known malware first, as an incident, then lists the distinct versions to delete from Nexus or Artifactory before enforcing. The screen reads at most the 5,000 newest decisions of each kind and says so when the list is cut; the CSV export goes up to 100,000, and its file name ends with `-truncated` when that is not enough. Downloads that were only waiting for a scan are counted apart: they are listed only if the scan refused them afterwards.
+
+With a proxy that has no observation mode, there is no banner and the screen stays empty.
 
 ### Packages: every decision input, in order
 
