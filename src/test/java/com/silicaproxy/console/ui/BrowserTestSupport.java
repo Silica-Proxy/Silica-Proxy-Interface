@@ -108,7 +108,8 @@ abstract class BrowserTestSupport {
         try {
             if (failed || !scriptErrors.isEmpty()) {
                 context.tracing().stop(new Tracing.StopOptions().setPath(TRACES.resolve(
-                        getClass().getSimpleName() + "." + test.getTestMethod().orElseThrow().getName() + ".zip")));
+                        (getClass().getSimpleName() + "." + test.getTestMethod().orElseThrow().getName() + "." + test.getDisplayName())
+                                .replaceAll("[^A-Za-z0-9.]+", "-") + ".zip")));
             }
         } finally {
             context.close();
