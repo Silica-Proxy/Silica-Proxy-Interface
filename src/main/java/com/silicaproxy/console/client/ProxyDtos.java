@@ -160,6 +160,12 @@ public final class ProxyDtos {
         }
     }
 
+    /**
+     * Webhook events put back in the queue of an API.
+     */
+    public record RetryResult(String endpoint, int requeued) {
+    }
+
     public record MessageResponse(@Nullable String message) {
     }
 }

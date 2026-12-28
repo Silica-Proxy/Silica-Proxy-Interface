@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::#page})}">
+<head><title th:text="#{nav.dangerousDownloads} + ' · SilicaProxy Console'">Dangerous downloads · SilicaProxy Console</title></head>
+<body>
+<div id="page">
+    <div class="page-head">
+        <div>
+            <div class="subtitle" th:text="#{dangerous.subtitle}">Already downloaded</div>
+            <h1 th:text="#{nav.dangerousDownloads}">Dangerous downloads</h1>
+            <p class="lead" th:text="#{dangerous.lead}">Versions the proxy allowed, then found dangerous.</p>
+        </div>
+    </div>
+
+    <div class="flash warning" role="alert" th:if="${proxyTooOld != null}"><span th:text="#{proxy.tooOld(${proxyTooOld})}">Proxy too old</span></div>
+
+    <th:block th:if="${result != null}" th:with="analysis=${result.analysis}, rows=${result.rowsOrEmpty()}">
+    <div class="flash warning" id="analysis-inactive" role="alert" th:if="${!analysis.active}">
+        <span><b th:text="#{dangerous.inactive}">The analysis is not running.</b>
+            <th:block th:switch="${analysis.inactiveReason}">
+                <th:block th:case="'OBSERVATION_MODE'" th:text="#{dangerous.inactive.OBSERVATION_MODE}">Observation mode.</th:block>
+                <th:block th:case="'NO_SUBSCRIBED_API'" th:text="#{dangerous.inactive.NO_SUBSCRIBED_API}">No API.</th:block>
+            </th:block>
+            <th:block th:text="#{dangerous.inactive.meaning}">An empty list does not mean that all is well.</th:block></span>
+    </div>
+    <div class="flash info" id="analysis-pending" th:if="${analysis.active and analysis.lastFullAnalysisAt == null}">
+        <span th:text="${analysis.lastMalwareAnalysisAt == null} ? #{dangerous.neverRan} : #{dangerous.malwareOnlyRan}">Not run yet.</span>
+    </div>
+
+    <div class="card mb">
+        <form class="filters" method="get" th:action="@{/downloads/dangerous}">
+            <div class="field">
+                <label for="d-range" th:text="#{dangerous.window}">Downloaded in</label>
+                <select id="d-range" name="range">
+                    <option value="" th:text="#{dangerous.window.default}">Whole analysis window</option>
+                    <option th:each="r : ${ranges}" th:value="${r.label()}" th:text="${@fmt.range(r)}" th:selected="${range == r}">30d</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="d-eco" th:text="#{common.ecosystem}">Ecosystem</label>
+                <select id="d-eco" name="eco">
+                    <option value="" th:text="#{common.all}">All</option>
+                    <option th:each="e : ${ecosystems}" th:value="${e}" th:text="${@fmt.ecosystemLabel(e)}" th:selected="${eco == e}">npm</option>
+                </select>
+            </div>
+            <label class="toggle"><input type="checkbox" name="malwareOnly" value="true" th:checked="${malwareOnly}"> <span th:text="#{dangerous.malwareOnly}">Malware only</span></label>
+            <button class="btn" type="submit" th:text="#{common.filter}">Filter</button>
+        </form>
+    </div>
+
+    <div class="card flush">
+        <div class="card-head pb-s">
+            <span class="muted small" th:text="#{dangerous.period(${@fmt.dateTime(result.from)}, ${@fmt.dateTime(result.to)})}">Downloads from … to …</span>
+            <span class="muted small" th:if="${analysis.lastMalwareAnalysisAt != null}" th:text="#{dangerous.lastAnalysis(${@fmt.ago(analysis.lastMalwareAnalysisAt)})}">Last analysis 2 h ago</span>
+        </div>
+        <div class="table-wrap scroll">
+            <table>
+                <thead><tr>
+                    <th th:text="#{common.package}">Package</th><th th:text="#{dangerous.advisories}">Advisories</th><th th:text="#{dangerous.reported}">Reported</th>
+                    <th th:text="#{dangerous.first}">First download</th><th th:text="#{dangerous.last}">Last download</th>
+                    <th class="num" th:text="#{common.requests}">Requests</th><th th:text="#{common.clients}">Clients</th>
+                </tr></thead>
+                <tbody>
+                <tr th:each="d : ${rows}">
+                    <td class="wrap-anywhere"><span class="eco" th:text="${d.ecosystem}">npm</span>
+                        <a th:href="@{/packages/view(eco=${d.ecosystem}, name=${d.packageName}, version=${d.version})}" th:text="${d.packageName} + '@' + ${d.version}">pkg@1</a>
+                        <span class="badge malware" th:if="${d.malware}">malware</span></td>
+                    <td class="small"><div th:each="advisory, i : ${d.advisoryIdsOrEmpty()}" th:if="${i.index < 5}"><a th:href="@{/vulnerabilities/{id}(id=${advisory})}" th:text="${advisory}">MAL-1</a></div>
+                        <span class="muted" th:if="${#lists.size(d.advisoryIdsOrEmpty()) > 5}" th:text="#{dangerous.more(${#lists.size(d.advisoryIdsOrEmpty()) - 5})}">and 3 more</span></td>
+                    <td class="small nowrap" th:text="${@fmt.dateTime(d.reportedAt)}">…</td>
+                    <td class="small nowrap" th:text="${@fmt.dateTime(d.firstAllowedAt)}">…</td>
+                    <td class="small nowrap" th:text="${@fmt.dateTime(d.lastAllowedAt)}">…</td>
+                    <td class="num"><a th:href="@{/decisions(range='30d', verdict='ALLOW', eco=${d.ecosystem}, pkg='=' + ${d.packageName}, version=${d.version})}"
+                                       th:title="#{dangerous.requests.help}" th:text="${@fmt.number(d.requestCount)}">28</a></td>
+                    <td class="small wrap-anywhere"><div th:each="c, i : ${d.clientsOrEmpty()}" th:if="${i.index < 5}"><a th:href="@{/decisions(range='30d', client=${c})}" th:text="${c}">ci</a></div>
+                        <span class="muted" th:if="${d.clientCount > 5}" th:text="#{dangerous.more(${d.clientCount - 5})}">and 3 more</span>
+                        <span class="muted" th:if="${d.clientCount == 0}">—</span></td>
+                </tr>
+                <tr th:if="${rows.isEmpty()}"><td colspan="7" class="empty"
+                    th:text="${analysis.active and analysis.lastFullAnalysisAt != null} ? #{dangerous.empty} : #{dangerous.empty.unknown}">None.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="card-foot small muted mt-s" th:if="${result.truncated}" th:text="#{dangerous.truncated(${#lists.size(rows)})}">First 200 only.</p>
+    </div>
+    <p class="small muted" th:text="#{dangerous.limits}">Listed does not mean notified.</p>
+    </th:block>
+</div>
+</body>
+</html>

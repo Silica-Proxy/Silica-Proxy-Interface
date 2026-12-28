@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::title}, ~{::#page})}">
+<head><title th:text="#{nav.webhookDeliveries} + ' · SilicaProxy Console'">Webhook events · SilicaProxy Console</title></head>
+<body>
+<div id="page">
+    <div class="page-head">
+        <div>
+            <div class="subtitle" th:text="#{deliveries.subtitle}">Webhooks</div>
+            <h1 th:text="#{nav.webhookDeliveries}">Webhook events</h1>
+            <p class="lead" th:text="#{deliveries.lead}">Every event the proxy sent, or tried to send, to your APIs.</p>
+        </div>
+    </div>
+
+    <div class="flash warning" role="alert" th:if="${proxyTooOld != null}"><span th:text="#{proxy.tooOld(${proxyTooOld})}">Proxy too old</span></div>
+
+    <th:block th:if="${proxyTooOld == null}">
+    <div class="card mb">
+        <form class="filters" method="get" th:action="@{/webhooks/deliveries}">
+            <div class="field">
+                <label for="w-range" th:text="#{common.period}">Period</label>
+                <select id="w-range" name="range">
+                    <option th:each="r : ${ranges}" th:value="${r.label()}" th:text="${@fmt.range(r)}"
+                            th:selected="${filters.range == r.label()}">7d</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="w-status" th:text="#{common.status}">Status</label>
+                <select id="w-status" name="status">
+                    <option value="" th:text="#{common.all}">All</option>
+                    <option th:each="s : ${statuses}" th:value="${s}" th:text="#{'deliveries.status.' + ${s}}" th:selected="${filters.status == s}">Given up</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="w-type" th:text="#{deliveries.type}">Event</label>
+                <select id="w-type" name="type">
+                    <option value="" th:text="#{common.all}">All</option>
+                    <option th:each="t : ${types}" th:value="${t}" th:text="#{'deliveries.type.' + ${t}}" th:selected="${filters.type == t}">Dangerous package blocked</option>
+                </select>
+            </div>
+            <div class="field grow">
+                <label for="w-endpoint" th:text="#{deliveries.endpoint}">API</label>
+                <input id="w-endpoint" type="search" name="endpoint" list="w-endpoints" th:value="${filters.endpoint}" th:placeholder="#{deliveries.endpoint.placeholder}">
+                <datalist id="w-endpoints"><option th:each="e : ${endpoints}" th:value="${e}"></option></datalist>
+            </div>
+            <div class="btn-row">
+                <button class="btn" type="submit" th:text="#{common.filter}">Filter</button>
+                <a class="btn secondary" th:href="@{/webhooks/deliveries}" th:text="#{decisions.reset}">Reset</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="card mb" id="retry-all" th:if="${!failedEndpoints.isEmpty()}">
+        <h2 th:text="#{deliveries.failed.title}">Events given up</h2>
+        <p class="small muted" th:text="#{deliveries.failed.help}">Once the API is fixed, send them again.</p>
+        <div class="btn-row">
+            <form class="inline" method="post" th:each="e : ${failedEndpoints}" th:action="@{/webhooks/deliveries/retry}"
+                  th:data-confirm="#{deliveries.retryAll.confirm(${e})}">
+                <input type="hidden" name="endpoint" th:value="${e}">
+                <input type="hidden" name="back" th:value="${filters.url()}">
+                <button class="btn secondary small" type="submit" th:disabled="${!isOperator}"
+                        th:title="${isOperator} ? '' : #{common.operatorOnly}" th:text="#{deliveries.retryAll(${e})}">Send all again</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card flush">
+        <div class="table-wrap scroll">
+            <table>
+                <thead>
+                <tr>
+                    <th th:text="#{common.date}">Date</th><th th:text="#{deliveries.endpoint}">API</th><th th:text="#{deliveries.type}">Event</th>
+                    <th th:text="#{common.status}">Status</th><th class="num" th:text="#{deliveries.attempts}">Attempts</th>
+                    <th th:text="#{deliveries.nextAttempt}">Next attempt</th><th th:text="#{deliveries.lastError}">Last error</th>
+                </tr>
+                </thead>
+                <tbody>
+                <th:block th:replace="~{fragments/webhook-deliveries :: rows}"></th:block>
+                <tr th:if="${rows.isEmpty()}"><td colspan="7" class="empty" th:text="#{deliveries.empty}">No events for these filters.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <p class="small muted" th:text="#{deliveries.retention}">The proxy keeps the events about 30 days.</p>
+    </th:block>
+</div>
+</body>
+</html>

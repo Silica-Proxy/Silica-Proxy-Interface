@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="rows">
+    <tr th:each="d : ${rows}" class="clickable" tabindex="0" hx-target="#drawer" hx-swap="innerHTML"
+        th:attr="hx-get=@{/webhooks/deliveries/{id}(id=${d.id}, range=${filters.range}, endpoint=${filters.endpoint}, status=${filters.status}, type=${filters.type})}">
+        <td class="nowrap" th:text="${@fmt.smart(d.createdAt)}" th:title="${@fmt.iso(d.createdAt)}">14:02:11</td>
+        <td class="wrap-anywhere"><b th:text="${d.endpoint}">purge</b></td>
+        <td th:text="${d.typeLabel()}" th:title="${d.eventType}">Dangerous package blocked</td>
+        <td><span th:replace="~{fragments/webhook-deliveries :: status(s=${d.status})}"></span></td>
+        <td class="num" th:text="${d.attempts}">3</td>
+        <td class="small nowrap" th:text="${d.nextAttemptAt != null} ? ${@fmt.ago(d.nextAttemptAt)} : '—'" th:title="${@fmt.iso(d.nextAttemptAt)}">in 5 min</td>
+        <td class="small wrap-anywhere" th:text="${#strings.isEmpty(d.lastError)} ? '—' : ${@fmt.truncate(d.lastError, 120)}">HTTP 500</td>
+    </tr>
+    <tr th:if="${nextCursor != null}">
+        <td class="center" colspan="7">
+            <button class="btn secondary small" type="button" hx-target="closest tr" hx-swap="outerHTML"
+                    th:attr="hx-get=@{/webhooks/deliveries(range=${filters.range}, endpoint=${filters.endpoint}, status=${filters.status}, type=${filters.type}, before=${nextCursor})}"><th:block th:text="#{decisions.loadMore}">Load more</th:block> <span class="htmx-indicator spinner"></span></button>
+        </td>
+    </tr>
+</th:block>
+
+<span th:fragment="status(s)" class="badge" th:classappend="${s == 'SENT'} ? 'allow' : (${s == 'FAILED'} ? 'block' : 'retry')"
+      th:text="#{'deliveries.status.' + ${s}}">Sent</span>
+
+<th:block th:fragment="detail">
+    <div class="drawer-backdrop" onclick="closeDrawer()"></div>
+    <aside class="drawer" role="dialog" aria-modal="true" tabindex="-1" th:aria-label="#{deliveries.detail(${id.toString()})}">
+        <button class="btn secondary small close" type="button" onclick="closeDrawer()"
+                th:aria-label="#{common.close}" th:title="#{common.close}">✕</button>
+        <div class="subtitle" th:text="#{deliveries.detail(${id.toString()})}">Event #1</div>
+        <p class="empty" th:if="${delivery == null}" th:text="#{deliveries.gone}">This event no longer exists.</p>
+        <th:block th:if="${delivery != null}">
+            <h2 th:text="${delivery.typeLabel()}">Dangerous package blocked</h2>
+            <dl class="props">
+                <dt th:text="#{deliveries.endpoint}">API</dt><dd th:text="${delivery.endpoint}">purge</dd>
+                <dt th:text="#{common.status}">Status</dt><dd><span th:replace="~{fragments/webhook-deliveries :: status(s=${delivery.status})}"></span></dd>
+                <dt th:text="#{deliveries.eventId}">Event id</dt><dd><code th:text="${delivery.eventId}">uuid</code>
+                    <button th:replace="~{fragments/badges :: copyValue(value=${delivery.eventId})}"></button></dd>
+                <dt th:text="#{deliveries.attempts}">Attempts</dt><dd th:text="${delivery.attempts}">3</dd>
+                <th:block th:if="${delivery.nextAttemptAt != null}">
+                    <dt th:text="#{deliveries.nextAttempt}">Next attempt</dt><dd th:text="${@fmt.dateTime(delivery.nextAttemptAt)}">…</dd>
+                </th:block>
+                <dt th:text="#{deliveries.lastError}">Last error</dt><dd th:text="${#strings.isEmpty(delivery.lastError)} ? '—' : ${delivery.lastError}">HTTP 500</dd>
+                <dt th:text="#{deliveries.created}">Created</dt><dd th:text="${@fmt.dateTime(delivery.createdAt)}">…</dd>
+                <dt th:text="#{deliveries.updated}">Updated</dt><dd th:text="${@fmt.dateTime(delivery.updatedAt)}">…</dd>
+            </dl>
+            <form class="mt-l" method="post" th:if="${delivery.failed()}" th:action="@{/webhooks/deliveries/retry}"
+                  th:data-confirm="#{deliveries.retry.confirm(${delivery.endpoint})}">
+                <input type="hidden" name="endpoint" th:value="${delivery.endpoint}">
+                <input type="hidden" name="id" th:value="${delivery.id}">
+                <input type="hidden" name="back" th:value="${filters.url()}">
+                <button class="btn" type="submit" th:disabled="${!isOperator}"
+                        th:title="${isOperator} ? '' : #{common.operatorOnly}" th:text="#{deliveries.retry}">Send again</button>
+            </form>
+            <h3 class="mt-l" th:text="#{deliveries.payload}">Body sent</h3>
+            <div class="code-box">
+                <pre class="block" id="delivery-payload" th:text="${payload}">{}</pre>
+                <button th:replace="~{fragments/badges :: copy(from='#delivery-payload')}"></button>
+            </div>
+        </th:block>
+    </aside>
+</th:block>
+</body>
+</html>

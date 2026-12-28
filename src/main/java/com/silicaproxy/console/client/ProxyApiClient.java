@@ -22,6 +22,7 @@ import com.silicaproxy.console.client.ProxyDtos.HealthReport;
 import com.silicaproxy.console.client.ProxyDtos.MessageResponse;
 import com.silicaproxy.console.client.ProxyDtos.PolicyEvaluationResponse;
 import com.silicaproxy.console.client.ProxyDtos.PolicySimulationRequest;
+import com.silicaproxy.console.client.ProxyDtos.RetryResult;
 import com.silicaproxy.console.client.ProxyDtos.SearchResult;
 import com.silicaproxy.console.client.ProxyDtos.SyncStatusResponse;
 import com.silicaproxy.console.config.ProxyClientConfig;
@@ -89,6 +90,17 @@ public class ProxyApiClient {
         Map<String, @Nullable String> params = Map.of("ecosystem", ecosystem, "packageName", packageName, "version", version);
         return call(() -> actionClient.delete().uri(b -> withQuery(b, "/api/external-validation/cache", params))
                 .retrieve().body(EvictionResult.class));
+    }
+
+    /**
+     * Sends again the webhook events given up for an API : all of them, or only {@code id}.
+     */
+    public RetryResult retryWebhookDeliveries(String endpoint, @Nullable Long id) {
+        Map<String, @Nullable String> params = new LinkedHashMap<>();
+        params.put("endpoint", endpoint);
+        params.put("id", id == null ? null : id.toString());
+        return call(() -> actionClient.post().uri(b -> withQuery(b, "/api/webhooks/deliveries/retry", params))
+                .retrieve().body(RetryResult.class));
     }
 
     public String forceVulnerabilitySync() {

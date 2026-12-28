@@ -41,4 +41,12 @@ public class ProxyApiException extends RuntimeException {
     public int status() {
         return status;
     }
+
+    /**
+     * The proxy does not seem to know the endpoint. A SilicaProxy older than the endpoint takes a GET for a download
+     * that it cannot relay (502) and refuses a POST (405).
+     */
+    public boolean endpointUnknown() {
+        return status == 404 || status == 405 || status == 502;
+    }
 }
