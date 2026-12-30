@@ -38,6 +38,7 @@ dependencies {
 	testImplementation 'org.springframework.security:spring-security-test'
 	testImplementation 'org.wiremock:wiremock-standalone:3.13.3'
 	testImplementation 'org.jsoup:jsoup:1.24.1'
+	testImplementation 'com.microsoft.playwright:playwright:1.66.1'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
@@ -58,12 +59,45 @@ pmd {
 pmdTest { enabled = false }
 
 tasks.named('test') {
-	useJUnitPlatform()
+	useJUnitPlatform {
+		excludeTags 'ui'
+	}
 	systemProperty 'spring.profiles.active', 'test'
 	testLogging {
 		events 'failed'
 		exceptionFormat 'full'
 	}
+}
+
+// Browser tests : kept out of `test` and `build`, which need no browser.
+tasks.register('uiTest', Test) {
+	group = 'verification'
+	description = 'Runs the browser tests (run installBrowsers once before).'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform {
+		includeTags 'ui'
+	}
+	systemProperty 'spring.profiles.active', 'test'
+	systemProperty 'ui.traces', layout.buildDirectory.dir('reports/ui-traces').get().asFile.path
+	// Without this, Playwright silently downloads every browser at the first test.
+	environment 'PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD', '1'
+	testLogging {
+		events 'failed'
+		exceptionFormat 'full'
+	}
+}
+
+tasks.register('installBrowsers', JavaExec) {
+	group = 'verification'
+	description = 'Downloads the Chromium used by uiTest (-PwithDeps also installs its system libraries, on Linux).'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.microsoft.playwright.CLI'
+	args 'install', '--only-shell'
+	if (project.hasProperty('withDeps')) {
+		args '--with-deps'
+	}
+	args 'chromium'
 }
 
 tasks.named('bootJar') {

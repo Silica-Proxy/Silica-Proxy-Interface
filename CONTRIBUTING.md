@@ -66,6 +66,13 @@ Templates (Thymeleaf + htmx) are in `src/main/resources/templates`, static asset
 ./gradlew test
 ```
 
+After a change to `console.js`, to the htmx attributes of a template or to a front-end webjar, also run the browser tests (in `src/test/java/com/silicaproxy/console/ui`):
+
+```bash
+./gradlew installBrowsers   # once, and after a Playwright upgrade
+./gradlew uiTest
+```
+
 Tests need neither Docker nor a database: WireMock plays the proxy API. Add tests for new features and bug fixes, and name them descriptively (`shouldHideActionsForReadOnlyUser`).
 
 ## Commits and Pull Requests
