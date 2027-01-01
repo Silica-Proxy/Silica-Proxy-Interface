@@ -21,6 +21,7 @@ import com.silicaproxy.console.client.ProxyApiClient;
 import com.silicaproxy.console.client.ProxyApiException;
 import com.silicaproxy.console.client.ProxyDtos.ComponentHealth;
 import com.silicaproxy.console.client.ProxyDtos.HealthReport;
+import com.silicaproxy.console.client.AdminDtos.DeliveryCounts;
 import com.silicaproxy.console.client.AdminDtos.JobRow;
 import com.silicaproxy.console.client.ProxyAdminClient;
 import org.jspecify.annotations.Nullable;
@@ -201,7 +202,7 @@ public class StatusService {
             }
         }
 
-        alerts.addAll(WebhookAlerts.from(metrics));
+        alerts.addAll(WebhookAlerts.from(metrics, health == null ? null : safeDeliveryCounts()));
 
         String status = health == null ? "UNREACHABLE" : health.status();
         Instant since = unreachableSince;
@@ -238,6 +239,15 @@ public class StatusService {
             return admin.jobs();
         } catch (ProxyApiException e) {
             return List.of();
+        }
+    }
+
+    /** Null when unknown : a proxy that does not answer, or too old to count them. */
+    private @Nullable List<DeliveryCounts> safeDeliveryCounts() {
+        try {
+            return admin.deliverySummary(WebhookStatusService.PERIOD.from(clock.instant())).rowsOrEmpty();
+        } catch (ProxyApiException e) {
+            return null;
         }
     }
 

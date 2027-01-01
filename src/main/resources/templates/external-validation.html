@@ -26,11 +26,11 @@
                           th:text="${e.key} + ' ' + ${e.value}">PENDING 1</span>
                     <span th:if="${s.cacheByStatus.isEmpty()}" class="muted">—</span></dd>
                 <dt th:text="#{ev.blockedVerdicts}">BLOCKED verdicts</dt><dd th:text="${@fmt.number(s.blockedVerdicts)}">0</dd>
-                <dt th:text="#{ev.calls}">Calls (since startup)</dt>
+                <dt th:text="#{ev.calls(${@fmt.range(period)})}">Calls (24h)</dt>
                 <dd><span th:each="e : ${s.calls}" class="badge mr-xs"
                           th:classappend="${e.key == 'ERROR' or e.key == 'TRIGGER_ERROR' or e.key == 'UNKNOWN_VERDICT' or e.key == 'BLOCKED'} ? 'block' : (${e.key == 'ALLOWED'} ? 'allow' : 'info')"
                           th:text="${e.key} + ' ' + ${e.value}">ALLOWED 3</span>
-                    <span th:if="${s.calls.isEmpty()}" class="muted" th:text="${metricsAvailable} ? '—' : #{ev.prometheusUnavailable}">—</span></dd>
+                    <span th:if="${s.calls.isEmpty()}" class="muted" th:text="${callsError == null} ? '—' : #{ev.callsUnavailable(${callsError})}">—</span></dd>
             </dl>
         </div>
         <div class="card" th:if="${services.isEmpty()}"><div class="empty" th:text="#{ev.noServices}">No external validation service seen.</div></div>

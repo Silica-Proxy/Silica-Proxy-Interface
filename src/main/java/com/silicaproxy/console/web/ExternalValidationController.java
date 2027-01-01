@@ -17,15 +17,16 @@
 package com.silicaproxy.console.web;
 
 import com.silicaproxy.console.config.I18n;
-import com.silicaproxy.console.client.PrometheusSample;
 import com.silicaproxy.console.client.PrometheusScraper;
 import com.silicaproxy.console.client.ProxyApiClient;
 import com.silicaproxy.console.client.ProxyDtos.EvictionResult;
+import com.silicaproxy.console.client.AdminDtos.CallCount;
 import com.silicaproxy.console.client.AdminDtos.ServiceCount;
 import com.silicaproxy.console.client.AdminDtos.StatusCount;
 import com.silicaproxy.console.client.ProxyAdminClient;
 import com.silicaproxy.console.client.ProxyApiException;
 import com.silicaproxy.console.service.ProxyRules;
+import com.silicaproxy.console.service.TimeRange;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Controller;
@@ -36,6 +37,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -46,6 +48,9 @@ import java.util.TreeSet;
  */
 @Controller
 public class ExternalValidationController {
+
+    /** Period of the calls. */
+    private static final TimeRange PERIOD = TimeRange.H24;
 
     private final ProxyAdminClient admin;
     private final PrometheusScraper prometheus;
@@ -63,13 +68,14 @@ public class ExternalValidationController {
     /**
      * Everything known about one validator.
      *
-     * @param calls counters of calls since the proxy started, by result (Prometheus)
+     * @param calls exchanges of the last {@link #PERIOD} by result, from the proxy's database
      */
     public record ServiceStats(String name, Map<String, Long> cacheByStatus, long blockedVerdicts, Map<String, Long> calls,
                                String modes, @Nullable String state) {
         public ServiceStats {
-            cacheByStatus = Map.copyOf(cacheByStatus);
-            calls = Map.copyOf(calls);
+            // Sorted : Map.copyOf has an order of its own, different on each replica.
+            cacheByStatus = Collections.unmodifiableMap(new TreeMap<>(cacheByStatus));
+            calls = Collections.unmodifiableMap(new TreeMap<>(calls));
         }
 
         /** Its BLOCKED verdicts and pending scans count in the proxy's decision (unknown configuration : assumed). */
@@ -90,17 +96,24 @@ public class ExternalValidationController {
         List<StatusCount> counts = admin.validationStatusCounts();
         List<ServiceCount> verdictCounts = admin.blockedVerdictCounts();
         PrometheusScraper.Snapshot metrics = prometheus.current();
-        List<PrometheusSample> calls = metrics.find("silicaproxy_external_validation_calls_total");
+        List<CallCount> calls = List.of();
+        String callsError = null;
+        try {
+            calls = admin.validationCallSummary(PERIOD.from(Instant.now())).rowsOrEmpty();
+        } catch (ProxyApiException e) {
+            callsError = e.endpointUnknown() ? I18n.t("ev.callsTooOld", e.status()) : String.valueOf(e.getMessage());
+        }
 
         TreeSet<String> names = new TreeSet<>();
         counts.forEach(c -> names.add(c.service()));
         verdictCounts.forEach(c -> names.add(c.service()));
-        calls.forEach(s -> names.add(s.label("service")));
+        calls.forEach(c -> names.add(c.service()));
         Map<String, ProxyRules.ExternalService> configured = externalServices();
         if (configured != null) {
             names.addAll(configured.keySet());
         }
         names.remove("");
+        List<CallCount> counted = calls;
         List<ServiceStats> services = names.stream().map(name -> {
             Map<String, Long> byStatus = new TreeMap<>();
             TreeSet<String> modes = new TreeSet<>();
@@ -109,9 +122,13 @@ public class ExternalValidationController {
                 modes.add(c.mode());
             });
             Map<String, Long> callsByResult = new TreeMap<>();
-            calls.stream().filter(s -> s.label("service").equals(name))
-                    .forEach(s -> callsByResult.merge(s.label("result"), (long) s.value(), Long::sum));
-            calls.stream().filter(s -> s.label("service").equals(name)).forEach(s -> modes.add(s.label("type").toUpperCase(java.util.Locale.ROOT)));
+            counted.stream().filter(c -> c.service().equals(name)).forEach(c -> {
+                callsByResult.merge(c.result(), c.count(), Long::sum);
+                // History recovered from before the proxy recorded it has no mode.
+                if (!"UNKNOWN".equals(c.mode())) {
+                    modes.add(c.mode());
+                }
+            });
             long blocked = verdictCounts.stream().filter(c -> c.service().equals(name)).mapToLong(ServiceCount::count).sum();
             if (configured != null && configured.containsKey(name)) {
                 modes.add(configured.get(name).mode().toUpperCase(java.util.Locale.ROOT));
@@ -129,7 +146,8 @@ public class ExternalValidationController {
             }
         });
         model.addAttribute("serviceStates", states);
-        model.addAttribute("metricsAvailable", metrics.available());
+        model.addAttribute("callsError", callsError);
+        model.addAttribute("period", PERIOD);
         model.addAttribute("awaitInProgress", metrics.value("silicaproxy_external_validation_await_in_progress"));
         model.addAttribute("pending", admin.pendingValidations(200));
         model.addAttribute("rejected", admin.rejectedCallbacks(50));

@@ -15,6 +15,8 @@
  */
 package com.silicaproxy.console.service;
 
+import com.silicaproxy.console.client.AdminDtos.DeliveryCounts;
+import com.silicaproxy.console.client.AdminDtos.DeliverySummary;
 import com.silicaproxy.console.client.AdminDtos.EffectiveConfig;
 import com.silicaproxy.console.client.PrometheusSample;
 import com.silicaproxy.console.client.PrometheusScraper;
@@ -28,12 +30,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -52,6 +56,8 @@ class StatusServiceTest {
     @BeforeEach
     void aHealthyProxyWithoutGauge() {
         when(api.health()).thenReturn(new HealthReport("UP", Map.of()));
+        when(admin.deliverySummary(any())).thenReturn(new DeliverySummary(List.of()));
+        when(admin.config()).thenReturn(new EffectiveConfig(Map.of()));
         metrics("");
     }
 
@@ -87,6 +93,29 @@ class StatusServiceTest {
 
         assertThat(service.current().enforcement()).isEqualTo(EnforcementMode.UNKNOWN);
         verify(admin, never()).config();
+    }
+
+    /** Two proxy instances behind a load balancer : only one of them called the API. */
+    @ParameterizedTest
+    @ValueSource(strings = {"silicaproxy_webhook_deliveries_total{result=\"FAILED\",service=\"purge\"} 12.0",
+        "silicaproxy_webhook_pending{service=\"purge\"} 0.0", ""})
+    void theEventsGivenUpRaiseTheSameAlertWhateverTheInstanceScraped(String scrape) {
+        when(admin.deliverySummary(any())).thenReturn(new DeliverySummary(List.of(new DeliveryCounts("purge", 3, 12),
+                new DeliveryCounts("tickets", 5, 0))));
+        metrics(scrape);
+
+        assertThat(service.current().alerts()).extracting(Alert::message)
+                .containsExactly("Webhook “purge”: 12 event(s) given up in the last 24 hours");
+    }
+
+    @Test
+    void withoutTheCountsTheCounterOfTheInstanceIsUsed() {
+        ProxyApiException tooOld = mock();
+        when(admin.deliverySummary(any())).thenThrow(tooOld);
+        metrics("silicaproxy_webhook_deliveries_total{result=\"FAILED\",service=\"purge\"} 2.0");
+
+        assertThat(service.current().alerts()).extracting(Alert::message)
+                .containsExactly("Webhook “purge”: 2 event(s) given up since startup");
     }
 
     private void metrics(String text) {

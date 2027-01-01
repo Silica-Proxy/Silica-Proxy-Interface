@@ -49,7 +49,7 @@ The side bar gives access to fourteen screens. A status bar stays visible on eve
 | **Policies** | GitOps rules, package evaluator, YAML simulator replaying the impact on recent decisions, GitOps sync |
 | **Vulnerabilities** | Local advisory database by source and ecosystem, search (id, alias, package), advisory page, latest malware |
 | **Dangerous downloads** | Versions downloaded, then found dangerous (malware first), with their downloads and clients, and a warning when the proxy does not run this analysis |
-| **External validation** | Per-scanner statistics, PENDING queue, BLOCKED verdicts, rejected callbacks, targeted eviction |
+| **External validation** | Per-scanner statistics (calls and errors of the last 24 hours, over all the proxy instances), PENDING queue, BLOCKED verdicts, rejected callbacks, targeted eviction |
 | **Webhooks** | APIs called by the proxy: subscribed events, pending events, events sent and given up in the last 24 hours, health of the recheck of packages already downloaded |
 | **Webhook events** | Journal of the events sent to your APIs, body of each event, sending again those given up |
 | **Caches** | Cache sizes, API cache by source, lookup and eviction by version |
@@ -94,7 +94,7 @@ The proxy can call your APIs when it blocks a download, or when a package alread
 - **Pending events, and events sent and given up in the last 24 hours**, come from the proxy's database: every proxy instance gives the same values, and a restart does not change them. The sent and given up counts need a proxy with `/api/admin/webhooks/summary`; with an older one, they are shown as unknown.
 - **Retries, expired events and average call** belong to the proxy instance that answered, and go back to zero when it restarts. Behind a load balancer, two page loads can therefore show different figures: use Grafana for the total.
 
-An alert is raised when an event is given up or expires, when an API has had an event waiting for more than 15 minutes, when events wait for an API that was removed, and when block events are lost.
+An alert is raised when an event was given up in the last 24 hours or expires, when an API has had an event waiting for more than 15 minutes, when events wait for an API that was removed, and when block events are lost.
 
 ### More screens
 
@@ -112,6 +112,7 @@ An alert is raised when an event is given up or expires, when an API has had an 
 
 - **Java 25**, or **Docker** (see [Docker](#docker)).
 - **A SilicaProxy that exposes the admin API `/api/admin/**`** (added by the proxy's `feat/admin-read-api` branch).
+  The calls shown in *External validation* need a proxy with `/api/admin/external-validation/summary`; with an older one, they are shown as unknown.
   The *Webhook events* and *Dangerous downloads* pages need a proxy with `/api/admin/webhooks/deliveries` and `/api/admin/downloads/dangerous`; with an older one, they say that the proxy is too old.
 - **The proxy API keys:**
   - `SILICAPROXY_API_KEY_AUDIT` for every read (audit log, validation history, configuration, every READ endpoint) and for the simulator;

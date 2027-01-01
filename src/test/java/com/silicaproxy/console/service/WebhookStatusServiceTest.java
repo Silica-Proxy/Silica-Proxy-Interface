@@ -42,7 +42,7 @@ class WebhookStatusServiceTest {
     }
 
     private static List<String> alerts(String text) {
-        return WebhookAlerts.from(scrape(text)).stream().map(Alert::message).toList();
+        return WebhookAlerts.from(scrape(text), null).stream().map(Alert::message).toList();
     }
 
     @ParameterizedTest
@@ -106,7 +106,7 @@ class WebhookStatusServiceTest {
 
     @Test
     void absentOrHealthyMetricsRaiseNoAlert() {
-        assertThat(WebhookAlerts.from(UNAVAILABLE)).isEmpty();
+        assertThat(WebhookAlerts.from(UNAVAILABLE, List.of())).isEmpty();
         assertThat(alerts("jvm_threads 3.0")).isEmpty();
         assertThat(alerts("""
                 silicaproxy_webhook_blocks_lost_total 0.0
@@ -132,7 +132,7 @@ class WebhookStatusServiceTest {
                 silicaproxy_webhook_pending_oldest_age_seconds{service="(removed)"} 99999.0
                 """;
 
-        assertThat(WebhookAlerts.from(scrape(scrape))).allSatisfy(a -> assertThat(a.link()).isEqualTo("/webhooks"));
+        assertThat(WebhookAlerts.from(scrape(scrape), null)).allSatisfy(a -> assertThat(a.link()).isEqualTo("/webhooks"));
         assertThat(alerts(scrape)).containsExactly(
                 "Webhook “purge”: 2 event(s) given up since startup",
                 "Webhook “purge”: 1 event(s) expired since startup, never received",

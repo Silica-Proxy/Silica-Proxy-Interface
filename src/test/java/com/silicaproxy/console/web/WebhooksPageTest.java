@@ -151,7 +151,7 @@ class WebhooksPageTest extends ProxyPageTestSupport {
         Document body = render(get("/dashboard/body").header("HX-Request", "true"), "fr");
 
         assertThat(body.select("#alerts a[href='/webhooks']").eachText()).containsExactly(
-                "Webhook « purge » : 2 événement(s) abandonné(s) depuis le démarrage",
+                "Webhook « purge » : 1 événement(s) abandonné(s) ces dernières 24 heures",
                 "Webhook « purge » : un événement attend depuis 21 min",
                 "Webhooks : 7 événement(s) en attente pour une API supprimée ou renommée, jamais envoyé(s) en l’état",
                 "Webhooks : 5 événement(s) de blocage perdu(s) depuis le démarrage, avant enregistrement");
@@ -183,7 +183,8 @@ class WebhooksPageTest extends ProxyPageTestSupport {
                 .containsExactly("—", "—", "1", "1");
         assertThat(instanceRows(page)).containsExactly("purge — — —", "tickets — — —");
         assertThat(page.select("#webhooks-blocks dd").eachText()).containsOnly("—");
-        assertThat(render(get("/dashboard/body").header("HX-Request", "true"), "en").select("#alerts a[href='/webhooks']")).isEmpty();
+        assertThat(render(get("/dashboard/body").header("HX-Request", "true"), "en").select("#alerts a[href='/webhooks']").eachText())
+                .as("neither does this alert").containsExactly("Webhook “purge”: 1 event(s) given up in the last 24 hours");
     }
 
     @ParameterizedTest
