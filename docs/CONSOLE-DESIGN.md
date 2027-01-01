@@ -127,7 +127,7 @@ Versions: 4.17.19 ⛔  4.17.20 ⛔  4.17.21 ✅  (published 4 years ago)
 - **Severity mapping.**
 
 ### 2.6 External validation
-- **Per-service statistics.**
+- **Per-service statistics**: cached results, BLOCKED verdicts, and calls by result in the last 24 hours.
 - **"Pending" queue** (PENDING).
 - **Permanent BLOCKED verdicts.**
 - **Targeted eviction.**
@@ -301,7 +301,7 @@ Answers the question: "Did my APIs receive the events, and if not, since when?"
 
 ## Older proxies
 
-The pages *Webhook events* and *Dangerous downloads* use endpoints that an older proxy does not have. Such a proxy does not always answer 404: it takes an unknown GET for a download that it cannot relay and answers **502**. `ProxyApiException.endpointUnknown()` covers both, and the page shows "proxy too old" instead of the error page. The *Webhooks* page stays usable without `/api/admin/webhooks/summary`: only its sent and given-up counts are unknown.
+The pages *Webhook events* and *Dangerous downloads* use endpoints that an older proxy does not have. Such a proxy does not always answer 404: it takes an unknown GET for a download that it cannot relay and answers **502**. `ProxyApiException.endpointUnknown()` covers both, and the page shows "proxy too old" instead of the error page. The *Webhooks* page stays usable without `/api/admin/webhooks/summary`: only its sent and given-up counts are unknown. In the same way, *External validation* shows the calls as unknown without `/api/admin/external-validation/summary`.
 
 ## Known limits
 
@@ -315,7 +315,8 @@ The pages *Webhook events* and *Dangerous downloads* use endpoints that an older
   - only the simulated rules are considered;
   - it covers at most 500 distinct versions.
 - **Caches:** eviction is by version only. The proxy exposes no global purge.
-- **Webhook figures:** the pending gauges and the events sent and given up in the last 24 hours come from the proxy's database and are the same on every instance. The other delivery counters belong to the proxy instance that answered the scrape, since its startup. So do the given-up and expired alerts: they stay until that instance restarts, and may differ from the 24-hour count of the page. A figure that is unknown (metrics unavailable, database down) is shown as a dash, never as 0, and raises no alert.
+- **Webhook figures:** the pending gauges and the events sent and given up in the last 24 hours come from the proxy's database and are the same on every instance. The other delivery counters belong to the proxy instance that answered the scrape, since its startup. So do the alerts on expired and lost events. The alert on the events given up uses the same 24-hour count as the page; it only falls back to the counter of the instance when that count cannot be read. A figure that is unknown (metrics unavailable, database down) is shown as a dash, never as 0, and raises no alert.
+- **External validation calls:** counted in the proxy's validation history, so they are the same on every instance. Under overload the proxy may drop history entries: the counts can then be slightly low. The number of requests held right now still belongs to the instance that answered.
 - **Webhooks without any API:** the proxy exposes no pending gauge when no API is configured, so the events left by removed APIs are not visible then.
 - **Action trail:** operator actions are only written to the `CONSOLE_AUDIT` logger. The console keeps no history, so the logs of every replica must be collected.
 - **Messages from the proxy:** texts that come from the proxy itself (for example the message of a sync action, or a 409 detail) are shown as the proxy sends them.

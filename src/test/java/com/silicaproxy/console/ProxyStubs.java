@@ -59,7 +59,6 @@ public final class ProxyStubs {
                 silicaproxy_upstream_suspended_hosts 1.0
                 silicaproxy_external_validation_await_in_progress 2.0
                 silicaproxy_controller_security_overhead_seconds{decision="allow",quantile="0.95"} 0.018
-                silicaproxy_external_validation_calls_total{result="ALLOWED",service="scanner",type="async"} 12.0
                 silicaproxy_upstream_throttled_total{host="registry.npmjs.org",origin="RELAY",outcome="RESPONSE"} 4.0
                 """)));
 
@@ -145,6 +144,9 @@ public final class ProxyStubs {
                 [{"level":"LOW","minCvss":0.1,"maxCvss":3.9},{"level":"CRITICAL","minCvss":9.0,"maxCvss":10.0}]""")));
         w.stubFor(get(urlPathEqualTo("/api/admin/external-validation/status-counts")).willReturn(okJson("""
                 [{"service":"scanner","mode":"ASYNC","status":"PENDING","count":4}]""")));
+        w.stubFor(get(urlPathEqualTo("/api/admin/external-validation/summary")).willReturn(okJson("""
+                {"from":"%s","to":"%s","rows":[{"service":"scanner","mode":"ASYNC","result":"ALLOWED","count":12}]}
+                """.formatted(HOUR_AGO, NOW))));
         w.stubFor(get(urlPathEqualTo("/api/admin/external-validation/blocked-counts")).willReturn(okJson("""
                 [{"service":"scanner","count":1}]""")));
         String entry = """

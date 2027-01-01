@@ -25,6 +25,7 @@ import com.silicaproxy.console.client.AdminDtos.BlockedVerdict;
 import com.silicaproxy.console.client.AdminDtos.CacheEntry;
 import com.silicaproxy.console.client.AdminDtos.CacheStat;
 import com.silicaproxy.console.client.AdminDtos.DangerousDownloads;
+import com.silicaproxy.console.client.AdminDtos.CallSummary;
 import com.silicaproxy.console.client.AdminDtos.DecisionPage;
 import com.silicaproxy.console.client.AdminDtos.DeliveryDetail;
 import com.silicaproxy.console.client.AdminDtos.DeliveryFilter;
@@ -245,6 +246,13 @@ public class ProxyAdminClient {
 
     public List<ServiceCount> blockedVerdictCounts() {
         return getList("/api/admin/external-validation/blocked-counts", Map.of(), new ParameterizedTypeReference<List<ServiceCount>>() { });
+    }
+
+    /**
+     * Exchanges with the external services since {@code from}, the same on every proxy instance.
+     */
+    public CallSummary validationCallSummary(Instant from) {
+        return get("/api/admin/external-validation/summary", Map.of("from", from), new ParameterizedTypeReference<CallSummary>() { });
     }
 
     public List<CacheEntry> pendingValidations(int limit) {

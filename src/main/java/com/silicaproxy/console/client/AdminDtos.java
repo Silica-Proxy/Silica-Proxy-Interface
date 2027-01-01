@@ -408,6 +408,22 @@ public final class AdminDtos {
     }
 
     /**
+     * Exchanges with a service that ended with {@code result} : TRIGGERED, TRIGGER_ERROR, ALLOWED, BLOCKED, ERROR
+     * or UNKNOWN_VERDICT.
+     */
+    public record CallCount(String service, String mode, String result, long count) {
+    }
+
+    /**
+     * Counts of the exchanges over the window of the summary.
+     */
+    public record CallSummary(@Nullable List<CallCount> rows) {
+        public List<CallCount> rowsOrEmpty() {
+            return rows == null ? List.of() : rows;
+        }
+    }
+
+    /**
      * A cached validation result.
      */
     public record CacheEntry(String service, String ecosystem, String packageName, String version, String mode, String status,

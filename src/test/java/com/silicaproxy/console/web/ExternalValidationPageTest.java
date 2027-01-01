@@ -20,10 +20,13 @@ import com.github.tomakehurst.wiremock.client.WireMock;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,6 +36,41 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class ExternalValidationPageTest extends ProxyPageTestSupport {
 
     private static final String NOW = com.silicaproxy.console.ProxyStubs.NOW;
+
+    private static String calls(Document page, String service) {
+        return page.select("div.grid.three > div.card").stream().filter(c -> c.select("h2").text().equals(service))
+                .findFirst().orElseThrow().select("dl.props > dd").last()
+                .children().eachText().stream().collect(Collectors.joining(" "));
+    }
+
+    @Test
+    void theCallsComeFromTheDatabaseNotFromTheInstanceScraped() throws Exception {
+        PROXY.stubFor(WireMock.get(urlPathEqualTo("/actuator/prometheus")).willReturn(aResponse().withBody(
+                "silicaproxy_external_validation_calls_total{result=\"ALLOWED\",service=\"scanner\",type=\"async\"} 99.0\n")));
+        PROXY.stubFor(WireMock.get(urlPathEqualTo("/api/admin/external-validation/summary")).willReturn(okJson("""
+                {"rows":[{"service":"scanner","mode":"ASYNC","result":"TRIGGERED","count":4},
+                  {"service":"scanner","mode":"SYNC","result":"ERROR","count":25},
+                  {"service":"scanner","mode":"UNKNOWN","result":"BLOCKED","count":1},
+                  {"service":"seen-only-in-calls","mode":"SYNC","result":"ALLOWED","count":1}]}""")));
+
+        Document page = render(get("/external-validation"), "en");
+
+        assertThat(calls(page, "scanner")).isEqualTo("BLOCKED 1 ERROR 25 TRIGGERED 4");
+        assertThat(calls(page, "seen-only-in-calls")).isEqualTo("ALLOWED 1");
+        assertThat(page.select(".grid.three dt").eachText()).contains("Calls (24h)");
+        assertThat(page.select(".grid.three .badge.outline").eachText()).contains("ASYNC / SYNC");
+        assertThat(page.html()).doesNotContain("??");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "502 | unknown: this proxy does not count them (HTTP 502), update it.",
+        "503 | unknown: "})
+    void withoutSummaryTheCallsAreUnknownNotZero(int status, String message) throws Exception {
+        PROXY.stubFor(WireMock.get(urlPathEqualTo("/api/admin/external-validation/summary")).willReturn(aResponse().withStatus(status)));
+
+        assertThat(calls(render(get("/external-validation"), "en"), "scanner")).startsWith(message.strip());
+    }
 
     @Test
     void eachServiceShowsItsStateOnTheProxy() throws Exception {

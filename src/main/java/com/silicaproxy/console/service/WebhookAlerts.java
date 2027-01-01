@@ -16,6 +16,7 @@
 
 package com.silicaproxy.console.service;
 
+import com.silicaproxy.console.client.AdminDtos.DeliveryCounts;
 import com.silicaproxy.console.client.PrometheusScraper;
 import org.jspecify.annotations.Nullable;
 
@@ -24,8 +25,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Webhook alerts, from the proxy's metrics alone : a metric that is absent raises none.
- * The counters never go down before a restart of the proxy, hence "since startup" in the texts.
+ * Webhook alerts. The events given up come from the proxy's database, the same on every instance ; the others from
+ * its metrics : a metric that is absent raises none. Their counters belong to the instance that answered and never
+ * go down before it restarts, hence "since startup" in the texts.
  */
 final class WebhookAlerts {
 
@@ -34,13 +36,21 @@ final class WebhookAlerts {
     private WebhookAlerts() {
     }
 
-    static List<Alert> from(PrometheusScraper.Snapshot snapshot) {
+    /**
+     * @param counts events given up in the last 24 hours, from the proxy's database ; null when unknown : the counters
+     *               of the proxy instance that answered are then used
+     */
+    static List<Alert> from(PrometheusScraper.Snapshot snapshot, @Nullable List<DeliveryCounts> counts) {
         WebhookMetrics metrics = new WebhookMetrics(snapshot);
         List<Alert> alerts = new ArrayList<>();
+        if (counts != null) {
+            counts.stream().filter(c -> c.failed() > 0)
+                    .forEach(c -> alerts.add(Alert.warning(LINK, "alert.webhookFailed", c.endpoint(), c.failed())));
+        }
         for (String api : metrics.services()) {
-            Long failed = metrics.deliveries(api, "FAILED");
+            Long failed = counts == null ? metrics.deliveries(api, "FAILED") : null;
             if (positive(failed)) {
-                alerts.add(Alert.warning(LINK, "alert.webhookFailed", api, failed));
+                alerts.add(Alert.warning(LINK, "alert.webhookFailed.instance", api, failed));
             }
             Long expired = metrics.deliveries(api, "EXPIRED");
             if (positive(expired)) {
