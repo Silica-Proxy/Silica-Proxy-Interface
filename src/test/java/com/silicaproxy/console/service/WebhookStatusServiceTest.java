@@ -35,6 +35,8 @@ class WebhookStatusServiceTest {
 
     private static final PrometheusScraper.Snapshot UNAVAILABLE = new PrometheusScraper.Snapshot(List.of(), Instant.EPOCH, false);
 
+    private static final WebhookStatusService.Counts UNKNOWN = new WebhookStatusService.Counts(null, "HTTP 503");
+
     private static PrometheusScraper.Snapshot scrape(String text) {
         return new PrometheusScraper.Snapshot(PrometheusTextParser.parse(text), Instant.EPOCH, true);
     }
@@ -63,7 +65,7 @@ class WebhookStatusServiceTest {
                 "webhooks.endpoints.purge.v2.url", "https://a.example/hook",
                 "webhooks.endpoints.purge.v2.enabled", "true",
                 "webhooks.endpoints.purge.v2.rule-blocked", "true",
-                "webhooks.endpoints.purge.v2.repeat-blocked-after-minutes", "0"), null, UNAVAILABLE);
+                "webhooks.endpoints.purge.v2.repeat-blocked-after-minutes", "0"), null, UNKNOWN, UNAVAILABLE);
 
         assertThat(status.state()).isEqualTo(State.READY);
         assertThat(status.apis()).singleElement().satisfies(api -> {
@@ -79,11 +81,11 @@ class WebhookStatusServiceTest {
 
     @Test
     void theStateFollowsTheConfiguration() {
-        assertThat(WebhookStatusService.build(Map.of("quarantine.enabled", "true"), null, UNAVAILABLE).state())
+        assertThat(WebhookStatusService.build(Map.of("quarantine.enabled", "true"), null, UNKNOWN, UNAVAILABLE).state())
                 .isEqualTo(State.UNSUPPORTED);
-        assertThat(WebhookStatusService.build(Map.of("webhooks.lookback-days", "90", "webhooks.endpoints", "(none)"), null, UNAVAILABLE)
-                .state()).isEqualTo(State.NO_API);
-        assertThat(WebhookStatusService.build(Map.of(), "HTTP 500", UNAVAILABLE).state()).isEqualTo(State.CONFIG_UNAVAILABLE);
+        assertThat(WebhookStatusService.build(Map.of("webhooks.lookback-days", "90", "webhooks.endpoints", "(none)"), null, UNKNOWN,
+                UNAVAILABLE).state()).isEqualTo(State.NO_API);
+        assertThat(WebhookStatusService.build(Map.of(), "HTTP 500", UNKNOWN, UNAVAILABLE).state()).isEqualTo(State.CONFIG_UNAVAILABLE);
     }
 
     @Test

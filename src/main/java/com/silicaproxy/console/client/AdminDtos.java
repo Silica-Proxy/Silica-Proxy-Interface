@@ -468,6 +468,21 @@ public final class AdminDtos {
     }
 
     /**
+     * Events of an API received or given up, over the window of the summary.
+     */
+    public record DeliveryCounts(String endpoint, long sent, long failed) {
+    }
+
+    /**
+     * Counts by API; an API without any event is absent.
+     */
+    public record DeliverySummary(@Nullable List<DeliveryCounts> rows) {
+        public List<DeliveryCounts> rowsOrEmpty() {
+            return rows == null ? List.of() : rows;
+        }
+    }
+
+    /**
      * One event with the exact body sent, a JSON text.
      */
     public record DeliveryDetail(DeliveryRow delivery, String payload) {

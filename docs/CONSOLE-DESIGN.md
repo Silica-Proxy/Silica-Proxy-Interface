@@ -181,9 +181,10 @@ For a proxy in observation mode (`silicaproxy.enforcement.mode: OBSERVE`): block
 
 ### 2.12 Webhooks (read only)
 Answers the question: "Did my APIs receive the events, and if not, since when?"
-- **One row per API**: URL (without credentials nor query string), enabled or not, subscribed events, pending events, age of the oldest, sent / retried / given up / expired counts, average call.
+- **One row per API**: URL (without credentials nor query string), enabled or not, subscribed events, pending events, age of the oldest, events sent and given up in the last 24 hours (links to the journal).
+- **Calls of the proxy instance**, apart: retries, expired events, average call, since its startup.
 - **Removed APIs**: events that wait for an API that is no longer configured.
-- **Health**: runs of the check of the packages already downloaded, block events lost.
+- **Health**: runs of the recheck of the packages already downloaded (with a link to the dangerous downloads), block events lost.
 - **Global settings**: `lookback-days` and the enforcement mode.
 
 ### 2.13 Webhook events
@@ -250,7 +251,7 @@ Answers the question: "Did my APIs receive the events, and if not, since when?"
   - `PolicyImpactService`: replays a simulation through `/api/policies/simulate`.
   - `PolicyYamlParser`.
   - `ConfigViewService`.
-  - `WebhookStatusService`: joins the webhook settings (`/api/admin/config`) and the webhook metrics (`WebhookMetrics`).
+  - `WebhookStatusService`: joins the webhook settings (`/api/admin/config`), the events sent and given up (`/api/admin/webhooks/summary`) and the webhook metrics (`WebhookMetrics`).
   - `WebhookAlerts`: webhook alerts, used by `StatusService`.
   - `DecisionSourceCatalog`.
   - `Formats`.
@@ -300,7 +301,7 @@ Answers the question: "Did my APIs receive the events, and if not, since when?"
 
 ## Older proxies
 
-The pages *Webhook events* and *Dangerous downloads* use endpoints that an older proxy does not have. Such a proxy does not always answer 404: it takes an unknown GET for a download that it cannot relay and answers **502**. `ProxyApiException.endpointUnknown()` covers both, and the page shows "proxy too old" instead of the error page.
+The pages *Webhook events* and *Dangerous downloads* use endpoints that an older proxy does not have. Such a proxy does not always answer 404: it takes an unknown GET for a download that it cannot relay and answers **502**. `ProxyApiException.endpointUnknown()` covers both, and the page shows "proxy too old" instead of the error page. The *Webhooks* page stays usable without `/api/admin/webhooks/summary`: only its sent and given-up counts are unknown.
 
 ## Known limits
 
@@ -314,7 +315,7 @@ The pages *Webhook events* and *Dangerous downloads* use endpoints that an older
   - only the simulated rules are considered;
   - it covers at most 500 distinct versions.
 - **Caches:** eviction is by version only. The proxy exposes no global purge.
-- **Webhook figures:** the pending gauges come from the proxy's database and are the same on every instance. The delivery counters belong to the proxy instance that answered the scrape, since its startup; their alerts stay until that instance restarts. A figure that is unknown (metrics unavailable, database down) is shown as a dash, never as 0, and raises no alert.
+- **Webhook figures:** the pending gauges and the events sent and given up in the last 24 hours come from the proxy's database and are the same on every instance. The other delivery counters belong to the proxy instance that answered the scrape, since its startup. So do the given-up and expired alerts: they stay until that instance restarts, and may differ from the 24-hour count of the page. A figure that is unknown (metrics unavailable, database down) is shown as a dash, never as 0, and raises no alert.
 - **Webhooks without any API:** the proxy exposes no pending gauge when no API is configured, so the events left by removed APIs are not visible then.
 - **Action trail:** operator actions are only written to the `CONSOLE_AUDIT` logger. The console keeps no history, so the logs of every replica must be collected.
 - **Messages from the proxy:** texts that come from the proxy itself (for example the message of a sync action, or a 409 detail) are shown as the proxy sends them.

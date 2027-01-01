@@ -15,6 +15,8 @@
          th:text="#{webhooks.configUnavailable(${w.configError})}">…</div>
     <div class="flash warning" id="webhooks-metrics-unavailable" th:if="${!w.metricsAvailable and st != 'UNSUPPORTED'}"
          th:text="#{webhooks.metricsUnavailable}">…</div>
+    <div class="flash warning" id="webhooks-counts-unavailable" th:if="${w.countsError != null}"
+         th:text="#{webhooks.countsUnavailable(${w.countsError})}">…</div>
     <div class="flash info" id="webhooks-observing" th:if="${w.observing and st == 'READY'}" th:text="#{webhooks.observing}">…</div>
 
     <div class="card" id="webhooks-unsupported" th:if="${st == 'UNSUPPORTED'}">
@@ -28,10 +30,8 @@
                 <table>
                     <thead><tr><th>API</th><th th:text="#{webhooks.enabled}">Enabled</th><th th:text="#{webhooks.events}">Events</th>
                         <th class="num" th:text="#{webhooks.pending}">Pending</th><th th:text="#{webhooks.oldest}">Oldest</th>
-                        <th class="num" th:text="#{webhooks.sent}">Sent</th><th class="num" th:text="#{webhooks.retried}" th:title="#{webhooks.retried.help}">Retries</th>
-                        <th class="num" th:text="#{webhooks.failed}" th:title="#{webhooks.failed.help}">Given up</th>
-                        <th class="num" th:text="#{webhooks.expired}" th:title="#{webhooks.expired.help}">Expired</th>
-                        <th class="num" th:text="#{webhooks.averageCall}">Average call</th></tr></thead>
+                        <th class="num" th:text="#{webhooks.sent(${@fmt.range(period)})}">Sent (24h)</th>
+                        <th class="num" th:text="#{webhooks.failed(${@fmt.range(period)})}" th:title="#{webhooks.failed.help}">Given up (24h)</th></tr></thead>
                     <tbody>
                     <tr th:each="a : ${w.apis}" th:with="s=${a.settings}, d=${a.deliveries}">
                         <td class="wrap-anywhere webhook-api"><b th:text="${a.name}">purge</b>
@@ -48,14 +48,14 @@
                                   th:title="#{'webhooks.event.' + ${e} + '.help'}">Danger blocked</span> </th:block>
                             <span class="badge retry" th:if="${s.events.isEmpty()}" th:text="#{webhooks.noEvent}">none: never called</span></th:block>
                             <span class="muted" th:if="${s == null}">—</span></td>
-                        <th:block th:replace="~{fragments/webhooks :: figures(${d})}"></th:block>
+                        <th:block th:replace="~{fragments/webhooks :: figures(${d}, ${a.name})}"></th:block>
                     </tr>
                     <tr id="webhooks-removed" th:if="${w.hasRemoved()}">
                         <td colspan="3"><b th:text="#{webhooks.removed}">Removed APIs</b>
                             <div class="small muted" th:text="#{webhooks.removed.help}">…</div></td>
-                        <th:block th:replace="~{fragments/webhooks :: figures(${w.removed})}"></th:block>
+                        <th:block th:replace="~{fragments/webhooks :: figures(${w.removed}, null)}"></th:block>
                     </tr>
-                    <tr th:if="${w.apis.isEmpty()}"><td colspan="10" class="empty"
+                    <tr th:if="${w.apis.isEmpty()}"><td colspan="7" class="empty"
                         th:text="${st == 'NO_API'} ? #{webhooks.noApi} : #{webhooks.unknownApis}">No API configured.</td></tr>
                     </tbody>
                 </table>
@@ -64,8 +64,25 @@
         </div>
 
         <div class="grid two mt">
+            <div class="card" id="webhooks-instance" th:if="${!w.apis.isEmpty()}">
+                <h2 th:text="#{webhooks.instance}">Calls of this proxy instance</h2>
+                <p class="small muted" th:text="#{webhooks.instance.help}">…</p>
+                <table class="compact">
+                    <thead><tr><th>API</th><th class="num" th:text="#{webhooks.retried}" th:title="#{webhooks.retried.help}">Retries</th>
+                        <th class="num" th:text="#{webhooks.expired}" th:title="#{webhooks.expired.help}">Expired</th>
+                        <th class="num" th:text="#{webhooks.averageCall}">Average call</th></tr></thead>
+                    <tbody>
+                    <tr th:each="a : ${w.apis}"><td class="wrap-anywhere" th:text="${a.name}">purge</td>
+                        <th:block th:replace="~{fragments/webhooks :: instance(${a.deliveries})}"></th:block></tr>
+                    <tr th:if="${w.hasRemoved()}"><td th:text="#{webhooks.removed}">Removed APIs</td>
+                        <th:block th:replace="~{fragments/webhooks :: instance(${w.removed})}"></th:block></tr>
+                    </tbody>
+                </table>
+            </div>
+
             <div class="card" id="webhooks-analysis">
-                <h2 th:text="#{webhooks.analysis}">Packages already downloaded</h2>
+                <div class="card-head"><h2 th:text="#{webhooks.analysis}">Recheck of the packages already downloaded</h2>
+                    <a class="small" th:href="@{/downloads/dangerous}" th:text="#{webhooks.analysis.found}">Dangerous packages found</a></div>
                 <p class="small muted" th:text="#{webhooks.analysis.help}">…</p>
                 <p class="small" th:if="${!w.analysed}" th:text="#{webhooks.analysis.off}">No active API wants these events: the analysis does not run.</p>
                 <table class="compact">

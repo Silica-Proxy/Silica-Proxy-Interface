@@ -16,6 +16,7 @@
 
 package com.silicaproxy.console.service;
 
+import com.silicaproxy.console.client.AdminDtos.DeliveryCounts;
 import com.silicaproxy.console.client.PrometheusScraper;
 import com.silicaproxy.console.client.ProxyAdminClient;
 import com.silicaproxy.console.client.ProxyApiException;
@@ -25,12 +26,13 @@ import org.springframework.stereotype.Service;
 
 import java.net.URI;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
 /**
- * The APIs the proxy calls (webhooks) : their settings from the effective configuration, their deliveries from the metrics.
- * Either source may be missing ; what it would have told is then null, never 0.
+ * The APIs the proxy calls (webhooks) : their settings from the effective configuration, the events sent and given up from
+ * the journal of the proxy, the other figures from the metrics. Any source may be missing ; what it would have told is then null, never 0.
  */
 @Service
 public class WebhookStatusService {
@@ -40,6 +42,8 @@ public class WebhookStatusService {
     private static final String URL = ".url";
     private static final List<String> EVENTS =
             List.of("danger-already-downloaded", "danger-blocked", "rule-blocked", "unverified-blocked");
+    /** Period of the events sent and given up. */
+    public static final TimeRange PERIOD = TimeRange.H24;
     private static final List<String> ANALYSES = List.of("FULL", "MALWARE");
 
     private final ProxyAdminClient admin;
@@ -80,11 +84,13 @@ public class WebhookStatusService {
      *
      * @param pending   events not received yet (read by the proxy from its database)
      * @param oldestAge age of the oldest of them, null also when there is none
-     * @param sent      this counter and the next ones : proxy instance that answered, since its startup
-     * @param retried   failed calls, to be tried again
+     * @param sent      events of the last {@link #PERIOD} received by the API (proxy's database), like {@code failed}
+     * @param failed    events of the same period given up
+     * @param retried   failed calls, to be tried again : this counter and the next figures come from the proxy instance
+     *                  that answered, since its startup
      */
     public record Deliveries(@Nullable Long pending, @Nullable Duration oldestAge, boolean stuck, @Nullable Long sent,
-                             @Nullable Long retried, @Nullable Long failed, @Nullable Long expired, @Nullable Long averageCallMillis) {
+                             @Nullable Long failed, @Nullable Long retried, @Nullable Long expired, @Nullable Long averageCallMillis) {
     }
 
     /**
@@ -105,12 +111,13 @@ public class WebhookStatusService {
      * Everything the page shows.
      *
      * @param configError      why the configuration is unavailable
-     * @param metricsAvailable false when no figure is known
+     * @param countsError      why the events sent and given up are unknown
+     * @param metricsAvailable false when none of the other figures is known
      * @param removed          deliveries of the APIs that are no longer configured
      * @param analysed         false when no active API wants the packages already downloaded : no analysis runs
      */
-    public record WebhookStatus(State state, @Nullable String configError, boolean metricsAvailable, boolean observing,
-                                @Nullable String mode, @Nullable String lookbackDays, List<Api> apis, Deliveries removed,
+    public record WebhookStatus(State state, @Nullable String configError, @Nullable String countsError,
+                                boolean metricsAvailable, boolean observing, @Nullable String mode, @Nullable String lookbackDays, List<Api> apis, Deliveries removed,
                                 boolean analysed, List<AnalysisRuns> analyses, @Nullable Long lateVerdicts,
                                 @Nullable Long existingCves, @Nullable Long blocksQueued, @Nullable Long blocksLost) {
         public WebhookStatus {
@@ -119,7 +126,7 @@ public class WebhookStatusService {
         }
 
         public boolean hasRemoved() {
-            return positive(removed.pending()) || positive(removed.expired());
+            return positive(removed.pending()) || positive(removed.failed()) || positive(removed.expired());
         }
 
         private static boolean positive(@Nullable Long value) {
@@ -138,14 +145,48 @@ public class WebhookStatusService {
         } catch (ProxyApiException e) {
             error = String.valueOf(e.getMessage());
         }
-        return build(properties, error, prometheus.current());
+        // Without any API there is nothing to count, and a proxy older than the webhooks has no such endpoint.
+        Counts counts = error == null && configuredNames(properties).isEmpty() ? new Counts(List.of(), null) : counts();
+        return build(properties, error, counts, prometheus.current());
     }
 
-    static WebhookStatus build(Map<String, String> properties, @Nullable String configError, PrometheusScraper.Snapshot snapshot) {
+    /**
+     * Events sent and given up by API.
+     *
+     * @param rows null when unknown, {@code error} then tells why
+     */
+    record Counts(@Nullable List<DeliveryCounts> rows, @Nullable String error) {
+
+        private @Nullable Long sent(String name) {
+            return rows == null ? null : rows.stream().filter(r -> name.equals(r.endpoint())).mapToLong(DeliveryCounts::sent).sum();
+        }
+
+        private @Nullable Long failed(String name) {
+            return rows == null ? null : rows.stream().filter(r -> name.equals(r.endpoint())).mapToLong(DeliveryCounts::failed).sum();
+        }
+
+        /** What belongs to none of {@code names}, as one API. */
+        private Counts others(List<String> names) {
+            return rows == null ? this : new Counts(rows.stream().filter(r -> !names.contains(r.endpoint()))
+                    .map(r -> new DeliveryCounts(WebhookMetrics.REMOVED, r.sent(), r.failed())).toList(), error);
+        }
+    }
+
+    private Counts counts() {
+        try {
+            return new Counts(admin.deliverySummary(PERIOD.from(Instant.now())).rowsOrEmpty(), null);
+        } catch (ProxyApiException e) {
+            return new Counts(null, e.endpointUnknown() ? I18n.t("webhooks.countsTooOld", e.status()) : String.valueOf(e.getMessage()));
+        }
+    }
+
+    static WebhookStatus build(Map<String, String> properties, @Nullable String configError, Counts counts,
+                               PrometheusScraper.Snapshot snapshot) {
         WebhookMetrics metrics = new WebhookMetrics(snapshot);
         List<String> names = configError == null ? configuredNames(properties) : metrics.services();
         List<Api> apis = names.stream()
-                .map(name -> new Api(name, configError == null ? settings(properties, name) : null, deliveries(metrics, name)))
+                .map(name -> new Api(name, configError == null ? settings(properties, name) : null,
+                        deliveries(metrics, counts, name)))
                 .toList();
         String mode = properties.get("enforcement.mode");
         boolean observing = "OBSERVE".equalsIgnoreCase(mode);
@@ -153,8 +194,10 @@ public class WebhookStatusService {
                 .anyMatch(s -> s != null && s.enabled() && s.events().contains(EVENTS.getFirst()));
         List<AnalysisRuns> analyses = ANALYSES.stream().map(type -> new AnalysisRuns(type, metrics.analysisRuns(type, "SUCCESS"),
                 metrics.analysisRuns(type, "FAILURE"), metrics.analysisRuns(type, "DROPPED"))).toList();
-        return new WebhookStatus(state(properties, configError, apis), configError, metrics.available(), observing, mode,
-                properties.get(PREFIX + "lookback-days"), apis, deliveries(metrics, WebhookMetrics.REMOVED), analysed, analyses,
+        // Without the configuration, nothing tells a removed API from one that has no metric yet.
+        Counts removed = configError == null ? counts.others(names) : new Counts(null, null);
+        return new WebhookStatus(state(properties, configError, apis), configError, counts.error(), metrics.available(), observing, mode,
+                properties.get(PREFIX + "lookback-days"), apis, deliveries(metrics, removed, WebhookMetrics.REMOVED), analysed, analyses,
                 metrics.lateVerdicts(), metrics.existingCves(), metrics.blocksQueued(), metrics.blocksLost());
     }
 
@@ -189,9 +232,9 @@ public class WebhookStatusService {
                 isTrue(properties, prefix + "allow-internal-network"), isTrue(properties, prefix + "include-url-params"));
     }
 
-    private static Deliveries deliveries(WebhookMetrics metrics, String name) {
-        return new Deliveries(metrics.pending(name), metrics.oldestAge(name), metrics.stuck(name), metrics.deliveries(name, "SENT"),
-                metrics.deliveries(name, "RETRY"), metrics.deliveries(name, "FAILED"), metrics.deliveries(name, "EXPIRED"),
+    private static Deliveries deliveries(WebhookMetrics metrics, Counts counts, String name) {
+        return new Deliveries(metrics.pending(name), metrics.oldestAge(name), metrics.stuck(name), counts.sent(name),
+                counts.failed(name), metrics.deliveries(name, "RETRY"), metrics.deliveries(name, "EXPIRED"),
                 metrics.averageCallMillis(name));
     }
 

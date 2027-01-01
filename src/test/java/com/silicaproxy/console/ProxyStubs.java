@@ -166,6 +166,8 @@ public final class ProxyStubs {
                 + delivery.formatted(13, "tickets", "RULE_BLOCKED", "PENDING", 1, "\"" + NOW + "\"", "\"Read timed out\"", NOW, NOW) + ","
                 + failed + "," + delivery.formatted(11, "purge", "DANGER_BLOCKED", "SENT", 1, "null", "null", NOW, NOW)
                 + "],\"nextCursor\":\"1700000000000000_11\"}")));
+        w.stubFor(get(urlPathEqualTo("/api/admin/webhooks/summary")).willReturn(okJson(
+                "{\"from\":\"" + HOUR_AGO + "\",\"to\":\"" + NOW + "\",\"rows\":[{\"endpoint\":\"purge\",\"sent\":1,\"failed\":1}]}")));
         w.stubFor(get(urlPathEqualTo("/api/admin/webhooks/deliveries/12")).willReturn(okJson("{\"delivery\":" + failed
                 + ",\"payload\":\"{\\\"schemaVersion\\\":\\\"1\\\",\\\"packages\\\":[{\\\"name\\\":\\\"evil\\\"}]}\"}")));
         w.stubFor(post(urlPathEqualTo("/api/webhooks/deliveries/retry")).willReturn(okJson("{\"endpoint\":\"purge\",\"requeued\":2}")));
