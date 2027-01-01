@@ -1,15 +1,26 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-<!-- Delivery figures of an API : the cells of one row. An unknown figure is shown as a dash, never as 0. -->
+<!-- Cells of one API, an unknown figure being a dash, never 0. First the figures read from the proxy's database ;
+     name is null for the removed APIs, which have no link to the journal. -->
 <table><tr>
-    <th:block th:fragment="figures(d)">
+    <th:block th:fragment="figures(d, name)">
         <td class="num" th:text="${@fmt.number(d.pending)}">0</td>
         <td class="nowrap"><span th:if="${d.oldestAge != null}" class="badge" th:classappend="${d.stuck} ? 'retry' : 'muted'"
                                  th:text="${@fmt.span(d.oldestAge)}">2 min</span><span class="muted" th:if="${d.oldestAge == null}">—</span></td>
-        <td class="num" th:text="${@fmt.number(d.sent)}">0</td>
+        <td class="num"><th:block th:replace="~{fragments/webhooks :: count(${d.sent}, ${name}, 'SENT', '')}"></th:block></td>
+        <td class="num"><th:block th:replace="~{fragments/webhooks :: count(${d.failed}, ${name}, 'FAILED', 'badge block')}"></th:block></td>
+    </th:block>
+</tr></table>
+<th:block th:fragment="count(value, name, status, alert)" th:with="some=${value != null and value > 0}">
+    <a th:if="${some and name != null}" th:classappend="${alert}" th:text="${@fmt.number(value)}"
+       th:href="@{/webhooks/deliveries(range=${period.label()},endpoint=${name},status=${status})}">12</a>
+    <span th:unless="${some and name != null}" th:classappend="${some} ? ${alert}" th:text="${@fmt.number(value)}">0</span>
+</th:block>
+<!-- Then those counted by the proxy instance that answered. -->
+<table><tr>
+    <th:block th:fragment="instance(d)">
         <td class="num" th:text="${@fmt.number(d.retried)}">0</td>
-        <td class="num"><span th:classappend="${d.failed != null and d.failed > 0} ? 'badge block'" th:text="${@fmt.number(d.failed)}">0</span></td>
         <td class="num"><span th:classappend="${d.expired != null and d.expired > 0} ? 'badge block'" th:text="${@fmt.number(d.expired)}">0</span></td>
         <td class="num nowrap" th:text="${@fmt.millis(d.averageCallMillis)}">40 ms</td>
     </th:block>

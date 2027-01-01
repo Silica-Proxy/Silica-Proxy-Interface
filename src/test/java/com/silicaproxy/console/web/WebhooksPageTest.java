@@ -24,6 +24,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.List;
+
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
@@ -50,7 +52,7 @@ class WebhooksPageTest extends ProxyPageTestSupport {
             silicaproxy_webhook_analysis_existing_cves_total 8.0
             silicaproxy_webhook_analysis_runs_total{outcome="SUCCESS",type="FULL"} 11.0
             silicaproxy_webhook_analysis_runs_total{outcome="FAILURE",type="MALWARE"} 9.0
-            silicaproxy_webhook_deliveries_total{result="SENT",service="purge"} 1200.0
+            silicaproxy_webhook_deliveries_total{result="SENT",service="purge"} 5.0
             silicaproxy_webhook_deliveries_total{result="RETRY",service="purge"} 13.0
             silicaproxy_webhook_deliveries_total{result="FAILED",service="purge"} 2.0
             silicaproxy_webhook_call_seconds_count{service="purge"} 10.0
@@ -68,6 +70,10 @@ class WebhooksPageTest extends ProxyPageTestSupport {
                 .willReturn(okJson("{\"properties\":{\"enforcement.mode\":\"" + mode + "\"," + properties + "}}")));
     }
 
+    private static void counts(String rows) {
+        PROXY.stubFor(WireMock.get(urlPathEqualTo("/api/admin/webhooks/summary")).willReturn(okJson("{\"rows\":[" + rows + "]}")));
+    }
+
     private static void metrics(String text) {
         PROXY.stubFor(WireMock.get(urlPathEqualTo("/actuator/prometheus")).willReturn(aResponse().withStatus(200).withBody(text)));
     }
@@ -77,22 +83,32 @@ class WebhooksPageTest extends ProxyPageTestSupport {
                 .filter(tr -> tr.selectFirst("b") != null && tr.selectFirst("b").text().equals(api)).findFirst().orElseThrow();
     }
 
+    private static List<String> instanceRows(Document page) {
+        return page.select("#webhooks-instance tbody tr").eachText();
+    }
+
     @Test
     void eachApiShowsItsSettingsAndItsDeliveries() throws Exception {
         config("ENFORCE", APIS);
         metrics(METRICS);
+        counts("{\"endpoint\":\"purge\",\"sent\":1200,\"failed\":4},{\"endpoint\":\"old\",\"sent\":9,\"failed\":1},"
+                + "{\"endpoint\":\"older\",\"sent\":0,\"failed\":2}");
 
         Document page = render(get("/webhooks"), "en");
 
         Element purge = row(page, "purge");
-        assertThat(purge.select("td").eachText().subList(1, 10))
-                .containsExactly("yes", "Danger already downloaded Danger blocked", "3", "21 min", "1,200", "13", "2", "0", "40 ms");
+        assertThat(purge.select("td").eachText().subList(1, 7))
+                .containsExactly("yes", "Danger already downloaded Danger blocked", "3", "21 min", "1,200", "4");
+        assertThat(purge.select("a").eachAttr("href")).containsExactly(
+                "/webhooks/deliveries?range=24h&endpoint=purge&status=SENT", "/webhooks/deliveries?range=24h&endpoint=purge&status=FAILED");
         assertThat(purge.text()).contains("https://purge.example.com/events", "same block sent again after 24 h", "internal network allowed")
                 .doesNotContain("URL parameters");
         Element tickets = row(page, "tickets");
-        assertThat(tickets.select("td").eachText().subList(1, 10))
-                .containsExactly("no", "none: never called", "0", "—", "0", "0", "0", "0", "—");
-        assertThat(page.selectFirst("#webhooks-removed").select("td").eachText().subList(1, 3)).containsExactly("7", "2 h");
+        assertThat(tickets.select("td").eachText().subList(1, 7)).containsExactly("no", "none: never called", "0", "—", "0", "0");
+        assertThat(page.selectFirst("#webhooks-removed").select("td").eachText().subList(1, 5)).containsExactly("7", "2 h", "9", "3");
+        assertThat(page.select("#webhooks-removed a")).isEmpty();
+        assertThat(page.select("#webhooks-apis th").eachText()).contains("Sent (24h)", "Given up (24h)");
+        assertThat(instanceRows(page)).containsExactly("purge 13 0 40 ms", "tickets 0 0 —", "Removed APIs 0 0 —");
         assertThat(page.html()).doesNotContain("s3cret", "****");
         assertThat(page.select("#page .flash")).isEmpty();
         assertThat(page.select(".sidebar nav a.active").eachAttr("href")).containsExactly("/webhooks");
@@ -105,6 +121,7 @@ class WebhooksPageTest extends ProxyPageTestSupport {
 
         Document page = render(get("/webhooks"), "en");
 
+        assertThat(page.select("#webhooks-analysis a[href='/downloads/dangerous']")).hasSize(1);
         assertThat(page.select("#webhooks-analysis tbody tr").eachText()).containsExactly("Full 11 0 0", "Malware only 0 9 0");
         assertThat(page.select("#webhooks-analysis dd > span:first-child").eachText()).containsExactly("6", "8");
         assertThat(page.select("#webhooks-blocks dd").eachText()).containsExactly("2", "5");
@@ -121,7 +138,8 @@ class WebhooksPageTest extends ProxyPageTestSupport {
 
         Document page = render(get("/webhooks"), language);
 
-        assertThat(page.selectFirst("#webhooks-scope").text()).contains(gauges, counters);
+        assertThat(page.selectFirst("#webhooks-scope").text()).contains(gauges);
+        assertThat(page.selectFirst("#webhooks-instance").text()).contains(counters);
         assertThat(page.html()).doesNotContain("??");
     }
 
@@ -147,8 +165,8 @@ class WebhooksPageTest extends ProxyPageTestSupport {
         Document page = render(get("/webhooks"), "en");
 
         assertThat(page.selectFirst("#webhooks-apis td.empty").text()).startsWith("No API configured");
-        assertThat(page.select("#webhooks-analysis").text()).contains("the analysis does not run");
-        assertThat(page.select("#webhooks-scope, #webhooks-removed, #page .flash")).isEmpty();
+        assertThat(page.select("#webhooks-analysis").text()).contains("the recheck does not run");
+        assertThat(page.select("#webhooks-scope, #webhooks-instance, #webhooks-removed, #page .flash")).isEmpty();
     }
 
     @ParameterizedTest
@@ -161,9 +179,27 @@ class WebhooksPageTest extends ProxyPageTestSupport {
         Document page = render(get("/webhooks"), "en");
 
         assertThat(page.selectFirst("#webhooks-metrics-unavailable").text()).contains("unknown, not zero");
-        assertThat(row(page, "purge").select("td").eachText().subList(3, 10)).containsOnly("—");
+        assertThat(row(page, "purge").select("td").eachText().subList(3, 7)).as("the counts do not come from the metrics")
+                .containsExactly("—", "—", "1", "1");
+        assertThat(instanceRows(page)).containsExactly("purge — — —", "tickets — — —");
         assertThat(page.select("#webhooks-blocks dd").eachText()).containsOnly("—");
         assertThat(render(get("/dashboard/body").header("HX-Request", "true"), "en").select("#alerts a[href='/webhooks']")).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "502 | this proxy does not count them (HTTP 502), update it.",
+        "503 | Sent and given up events unknown"})
+    void withoutSummaryOnlyTheCountsAreUnknown(int status, String message) throws Exception {
+        config("ENFORCE", APIS);
+        metrics(METRICS);
+        PROXY.stubFor(WireMock.get(urlPathEqualTo("/api/admin/webhooks/summary")).willReturn(aResponse().withStatus(status)));
+
+        Document page = render(get("/webhooks"), "en");
+
+        assertThat(page.selectFirst("#webhooks-counts-unavailable").text()).contains(message);
+        assertThat(row(page, "purge").select("td").eachText().subList(3, 7)).containsExactly("3", "21 min", "—", "—");
+        assertThat(instanceRows(page)).contains("purge 13 0 40 ms");
     }
 
     @Test
@@ -174,8 +210,8 @@ class WebhooksPageTest extends ProxyPageTestSupport {
         Document page = render(get("/webhooks"), "en");
 
         assertThat(page.selectFirst("#webhooks-config-unavailable").text()).startsWith("Configuration unavailable");
-        assertThat(row(page, "purge").select("td").eachText().subList(1, 6)).containsExactly("—", "—", "3", "21 min", "1,200");
-        assertThat(page.selectFirst("#webhooks-removed")).isNotNull();
+        assertThat(row(page, "purge").select("td").eachText().subList(1, 6)).containsExactly("—", "—", "3", "21 min", "1");
+        assertThat(page.selectFirst("#webhooks-removed").select("td").eachText().subList(3, 5)).containsExactly("—", "—");
         assertThat(page.select("#webhooks-settings, #webhooks-unsupported")).isEmpty();
     }
 

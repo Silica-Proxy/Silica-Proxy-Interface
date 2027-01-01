@@ -29,6 +29,7 @@ import com.silicaproxy.console.client.AdminDtos.DecisionPage;
 import com.silicaproxy.console.client.AdminDtos.DeliveryDetail;
 import com.silicaproxy.console.client.AdminDtos.DeliveryFilter;
 import com.silicaproxy.console.client.AdminDtos.DeliveryPage;
+import com.silicaproxy.console.client.AdminDtos.DeliverySummary;
 import com.silicaproxy.console.client.AdminDtos.DistinctDecision;
 import com.silicaproxy.console.client.AdminDtos.EffectiveConfig;
 import com.silicaproxy.console.client.AdminDtos.FailedAdvisory;
@@ -301,6 +302,13 @@ public class ProxyAdminClient {
         params.put("before", before);
         params.put("limit", limit);
         return get("/api/admin/webhooks/deliveries", params, new ParameterizedTypeReference<DeliveryPage>() { });
+    }
+
+    /**
+     * Webhook events received and given up by each API since {@code from}, the same on every proxy instance.
+     */
+    public DeliverySummary deliverySummary(Instant from) {
+        return get("/api/admin/webhooks/summary", Map.of("from", from), new ParameterizedTypeReference<DeliverySummary>() { });
     }
 
     /**

@@ -50,7 +50,7 @@ The side bar gives access to fourteen screens. A status bar stays visible on eve
 | **Vulnerabilities** | Local advisory database by source and ecosystem, search (id, alias, package), advisory page, latest malware |
 | **Dangerous downloads** | Versions downloaded, then found dangerous (malware first), with their downloads and clients, and a warning when the proxy does not run this analysis |
 | **External validation** | Per-scanner statistics, PENDING queue, BLOCKED verdicts, rejected callbacks, targeted eviction |
-| **Webhooks** | APIs called by the proxy: subscribed events, pending events, sent / retried / given up / expired counts, health of the check of packages already downloaded |
+| **Webhooks** | APIs called by the proxy: subscribed events, pending events, events sent and given up in the last 24 hours, health of the recheck of packages already downloaded |
 | **Webhook events** | Journal of the events sent to your APIs, body of each event, sending again those given up |
 | **Caches** | Cache sizes, API cache by source, lookup and eviction by version |
 | **Syncs & jobs** | Jobs, run history, ShedLock locks, manual start |
@@ -89,10 +89,10 @@ The local advisory database (OSV, GHSA, GitLab Advisory and OpenSSF malicious pa
 
 ### Webhooks: did my APIs receive the events?
 
-The proxy can call your APIs when it blocks a download, or when a package already downloaded turns out to be dangerous (see the proxy's `docs/webhooks.md`). The Webhooks screen lists these APIs, without the credentials or query string of their URL, and tells what each one received and what is still waiting. It needs no extra setting: it reads the proxy's effective configuration and `/actuator/prometheus`.
+The proxy can call your APIs when it blocks a download, or when a package already downloaded turns out to be dangerous (see the proxy's `docs/webhooks.md`). The Webhooks screen lists these APIs, without the credentials or query string of their URL, and tells what each one received and what is still waiting. It needs no extra setting: it reads the proxy's effective configuration, its journal of events and `/actuator/prometheus`.
 
-- **Pending events and their age** come from the proxy's database, so every proxy instance gives the same value.
-- **Sent, retried, given up and expired counts** belong to the proxy instance that answered, and go back to zero when it restarts. Behind a load balancer, two page loads can therefore show different counts: use Grafana for the total.
+- **Pending events, and events sent and given up in the last 24 hours**, come from the proxy's database: every proxy instance gives the same values, and a restart does not change them. The sent and given up counts need a proxy with `/api/admin/webhooks/summary`; with an older one, they are shown as unknown.
+- **Retries, expired events and average call** belong to the proxy instance that answered, and go back to zero when it restarts. Behind a load balancer, two page loads can therefore show different figures: use Grafana for the total.
 
 An alert is raised when an event is given up or expires, when an API has had an event waiting for more than 15 minutes, when events wait for an API that was removed, and when block events are lost.
 

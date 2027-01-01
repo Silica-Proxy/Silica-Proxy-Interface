@@ -36,6 +36,7 @@ public class WebhooksController {
     @GetMapping("/webhooks")
     public String overview(Model model) {
         model.addAttribute("webhooks", webhookStatusService.load());
+        model.addAttribute("period", WebhookStatusService.PERIOD);
         return "webhooks";
     }
 }
